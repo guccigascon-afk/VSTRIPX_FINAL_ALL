@@ -1,0 +1,574 @@
+# topic_id	board	posts	first_date	staff_posts	title
+3	CP4500	1	December 15, 2020, 08:28:04 AM	1	In case your CP4500 doesn't work as expected
+4	CP4500	1	December 15, 2020, 12:25:17 PM	1	Frequent mistakes
+5	MP573	1	December 16, 2020, 06:41:09 PM	1	In case your MP573 doesn't work as expected
+7	CP5176	1	December 17, 2020, 11:33:04 AM	1	In case your CP5176 doesn't work as expected
+9	SK25	1	December 17, 2020, 11:47:34 AM	1	In case your DOA doesn't work as expected
+11	FirstAid	1	December 20, 2020, 09:04:50 AM	1	In case your module doesn't work as expected
+12	FirstAid	1	December 20, 2020, 09:15:52 AM	1	Frequent mistakes
+13	EQ573	1	December 27, 2020, 08:52:43 AM	1	Frequent mistakes
+14	MC624	1	December 27, 2020, 03:42:45 PM	1	Frequent mistakes
+15	MP512	1	December 29, 2020, 08:32:23 AM	1	In case your MP512 doesn't work as expected
+17	CP4500	8	January 03, 2021, 09:49:02 PM	3	burned led
+18	CP4500	7	January 04, 2021, 06:36:29 PM	3	9db less output on the right channel
+19	LA502	1	January 04, 2021, 07:38:24 PM	1	In case your LA502 doesn't work as expected
+20	EQP501	3	January 05, 2021, 08:00:49 PM	1	eqp510 5dB drop in level once engaged with all pot values at 0
+21	EQP501	1	January 06, 2021, 08:31:16 AM	1	In case your EQP501 doesn't work as expected
+22	EQ573	3	January 06, 2021, 10:54:19 AM	1	Placement of Capacitors Ceramic (docs-20)
+23	501	1	January 06, 2021, 11:33:00 AM	1	Connecting the auxiliary jack
+24	EQP501	9	January 08, 2021, 04:13:40 AM	3	EQ worked for awhile then stopped
+25	EQ573	1	January 09, 2021, 09:34:48 AM	1	In case your EQ573 doesn't work as expected
+26	EQP501	8	January 10, 2021, 12:39:57 AM	2	When will this be back in stock?
+27	CP4500	6	January 12, 2021, 06:39:41 AM	2	Signal loss when CP4500 is on
+28	CP4500	2	January 12, 2021, 06:40:11 AM	1	Test Pin Difficulty
+29	SK25	4	January 12, 2021, 08:35:00 PM	1	getting hot or not
+30	CP4500	2	January 12, 2021, 11:08:55 PM	1	Messed up step 1
+32	CP4500	2	January 13, 2021, 07:14:08 PM	0	dbx2150 instead of THAT2180
+33	MP566	3	January 18, 2021, 01:59:47 PM	1	Olive face plate for MP566
+36	MP573	3	January 24, 2021, 08:46:45 PM	1	Problem with external DI and MP573
+37	CP4500	9	January 26, 2021, 10:46:53 PM	3	No Signal On 2nd Channel of the CP4500
+38	TS500	1	January 29, 2021, 12:44:15 AM	0	Low output volume, weird overtones, Bias/IPS/etc. not working properly
+40	CP4500	2	January 31, 2021, 06:00:46 PM	1	How can I test the Side Chain HF Lift?
+42	CP4500	2	February 01, 2021, 12:16:00 PM	1	2nd card/ch T2 trim not close
+43	MP566	20	February 01, 2021, 01:14:16 PM	9	Hum at 60hz
+44	CP4500	25	February 03, 2021, 03:57:34 PM	9	CP4500 went dark during setup part 6
+45	CP4500	2	February 04, 2021, 12:11:43 AM	1	TP 12 reads 14.7 DC
+46	MP566	1	February 04, 2021, 05:49:31 PM	1	Output transformer check
+47	TS500	6	February 04, 2021, 06:54:22 PM	3	Ts500 not working
+48	products	4	February 06, 2021, 07:35:06 PM	2	SK25 vs SK99
+49	CP4500	11	February 06, 2021, 11:31:33 PM	4	Channel A Distorted
+50	MP573	20	February 07, 2021, 05:31:01 PM	10	100 Hz Hum And No Input
+51	EQP501	8	February 09, 2021, 01:38:20 AM	4	Signal passes through unit, but no EQ
+52	CP4500	19	February 09, 2021, 04:04:01 PM	9	Press the IN switch and check that the front panel LED and meter light up . help
+53	MP573	8	February 11, 2021, 09:04:09 PM	4	Preamp works only when JMP3 jumper is on
+54	EQP501	7	February 12, 2021, 11:15:48 PM	3	R14, R15 Started Smoking After Inserting SK25 DOA
+55	MP512	3	February 14, 2021, 06:35:20 PM	1	OPAMP doesn´t sit tight in socket
+56	MP599	13	February 16, 2021, 03:04:17 PM	6	Test procedure, Tp2 élevé
+57	MP573	4	February 16, 2021, 07:11:52 PM	2	Troubleshooting MP573
+58	MC624	3	February 16, 2021, 08:58:46 PM	1	MC624 build
+59	CP4500	6	February 17, 2021, 10:44:25 AM	3	True bypass?
+61	MP573	2	February 20, 2021, 12:16:35 PM	1	Scratchy noises/failing after about 10 seconds
+62	MP573	3	February 25, 2021, 01:33:12 AM	0	General power check fails
+63	MP566	6	February 25, 2021, 08:30:23 AM	3	No Mic Input And Saturation on DI
+64	MP566	4	February 27, 2021, 11:11:10 PM	1	Input measures and looks (signal LED) great, but zero output?
+65	MP566	2	March 03, 2021, 02:59:30 AM	1	Small Discrepancy
+67	MP566	13	March 05, 2021, 08:44:13 AM	4	MP566 sound, then no sound, just a noise
+69	EQP501	13	March 08, 2021, 01:16:01 AM	6	VAC and VDC Readings Not Right
+70	EQP501	2	March 08, 2021, 05:33:06 PM	1	Question About R14 And R15
+71	MP573	4	March 08, 2021, 07:27:33 PM	2	Input gain problem
+72	LA502	3	March 13, 2021, 12:02:41 PM	1	about P3
+73	MP573	6	March 14, 2021, 08:43:50 PM	2	1200 Ohms  and line don' work
+74	EQ573	5	March 15, 2021, 04:31:25 PM	2	EQ573 II - Low band
+75	MP573	10	March 16, 2021, 03:49:00 PM	5	No input when testing
+76	EQ573	2	March 17, 2021, 07:16:37 AM	1	May have overheated rotaries
+77	EQ573	3	March 18, 2021, 01:43:20 PM	1	EQ573-II weird VU reaction
+78	MP566	25	March 20, 2021, 04:29:50 PM	12	Tube works, but no output voltage.
+79	CP4500	14	March 22, 2021, 07:21:46 AM	6	Setup Help THRESHOLD potentiometer counter clockwise reduces the out ?
+80	TS500	3	March 24, 2021, 07:32:20 PM	1	BIAS/EQ and IPs VERY subtle...
+81	MP573	3	March 25, 2021, 06:27:16 AM	1	MP573 Failing First Setup Test
+82	LA502	14	March 23, 2021, 07:33:52 PM	7	Hi! i just completed my 502 and everything seems to be working(powers on
+83	TS500	1	March 25, 2021, 05:49:56 PM	1	Testing your TS500
+84	CP5176	5	March 27, 2021, 11:10:11 PM	2	1176: Click when bypass
+85	TS500	12	March 28, 2021, 06:38:49 PM	4	Heavy Overtones/Intermodulation
+86	MP566	3	April 01, 2021, 05:55:36 PM	1	GND Pin
+88	MP573	8	April 06, 2021, 02:11:43 PM	2	Led pb and slight noise at high gain
+89	EQ573	3	April 06, 2021, 09:34:33 PM	1	EQ573-II - High band bypass issue
+90	MP573	4	April 07, 2021, 11:39:56 PM	1	Paper clip jumper position when NO DI board
+91	MP573	2	April 10, 2021, 03:23:59 PM	1	Blown thermistor
+92	MP512	2	April 10, 2021, 03:54:35 PM	1	Can I run a 1731 op amp in a MP5.12
+93	MP573	4	April 10, 2021, 04:29:48 PM	2	Replacement 2 colour LED
+94	TS500	4	April 11, 2021, 11:38:19 PM	2	Testing The Unit For Correct VAC
+95	TS500	3	April 13, 2021, 03:19:59 PM	1	types of OPA2134
+96	TS500	8	April 14, 2021, 06:26:49 PM	3	TS500 EQ shape
+97	EQP501	25	April 15, 2021, 05:22:39 AM	10	alternative opamps
+98	TS500	5	April 16, 2021, 04:13:01 PM	2	VU meter problem
+99	MP573	2	April 20, 2021, 09:35:22 AM	1	Blown resistor at PCT2 - MP573 version 1
+100	EQ573	4	April 20, 2021, 08:45:54 PM	2	EQ573 page not loading
+101	MP573	12	April 21, 2021, 11:20:54 AM	4	Volume difference between units
+103	LA502	3	April 25, 2021, 01:21:59 AM	1	Can't get to 1VAC sine
+104	EQ573	12	April 25, 2021, 10:24:58 PM	6	EQ573 V1 - 10k Mid Bell Issue
+105	EQP501	23	April 26, 2021, 05:09:27 PM	10	Signal gain increase when engaged
+106	TS500	2	May 01, 2021, 07:51:17 PM	1	New build test results
+107	MC624	3	May 04, 2021, 01:23:49 PM	1	Usb remote for MC 624
+108	CP5176	6	May 05, 2021, 12:12:02 AM	2	Resistor R57 burned on setup guide ..
+109	products	2	May 05, 2021, 03:36:02 PM	1	Helpful material Kits/BOM to buy
+110	501	2	May 06, 2021, 07:41:18 AM	1	All tests pass, except for 1  :-(
+112	TS500	9	May 13, 2021, 01:48:53 PM	2	Initial Test Questions
+113	MP573	2	May 15, 2021, 05:09:36 PM	1	Buying question / assembled / case / rackmount?
+114	CP4500	9	May 22, 2021, 07:03:59 PM	3	CP4500 - Not a true Mix knob?
+116	CP4500	3	May 25, 2021, 11:53:13 PM	1	Jumpers and Dist trim pot?
+127	CP5176	3	May 27, 2021, 12:21:55 PM	1	IC U1 and Resistor 25 connected!?
+128	EQP501	6	May 28, 2021, 03:37:31 PM	3	EQP501 setup
+129	MP566	2	May 29, 2021, 01:03:22 PM	1	Bugfinding - low level then normal operation
+130	CP4500	2	May 30, 2021, 02:51:45 PM	1	Informative: Check continuity on boards C51-R102 (batch May 2021)
+131	MP573	15	June 01, 2021, 06:25:19 AM	7	MP573 trim pot Faulty?
+133	CP4500	1	June 02, 2021, 09:44:42 PM	0	Revision missing parts in parts list
+134	TS500	12	June 04, 2021, 03:30:05 PM	5	level problems
+135	CP4500	3	June 09, 2021, 01:48:09 AM	1	CP4500 Meter Lights
+136	CP4500	12	June 15, 2021, 11:03:21 AM	5	CP4500 second channel (PCB B) low gain
+137	MP599	6	June 24, 2021, 07:46:23 PM	3	Jumpers
+138	TS500	6	July 02, 2021, 02:48:13 PM	3	TS500 different version out of phase?
+139	CP4500	2	July 03, 2021, 12:47:22 AM	1	Ratio flipped?
+140	EQP501	4	July 14, 2021, 03:53:04 PM	1	EQP501 Gain again
+141	MP573	4	July 16, 2021, 11:59:01 AM	1	2 x MP573's stopped working in 2 weeks.
+142	MP573	3	July 19, 2021, 06:16:49 PM	1	Missing capacitors mid-build
+144	CP4500	10	July 20, 2021, 08:28:22 PM	4	Meter and IN switch light ossilating
+145	MP599	9	July 22, 2021, 10:50:08 AM	4	MP599 not working SK99 ok
+146	CP4500	2	July 25, 2021, 04:26:36 PM	1	Clarification on Distortion Trim Setup
+148	CP4500	15	July 27, 2021, 09:38:11 PM	7	High signal Output first channel
+149	CP4500	13	July 29, 2021, 03:57:12 PM	5	Unable to level match Channel 1
+151	CP4500	2	August 06, 2021, 01:03:14 AM	1	Cant Level Match Channel 2 - Measured Channel 1 voltages and some were off
+152	MP566	2	August 09, 2021, 11:02:54 AM	1	Gain is too low
+153	TS500	4	August 14, 2021, 06:39:40 AM	1	Soldering Positive voltage regulator
+154	TS500	3	August 17, 2021, 12:02:59 AM	1	Question about TS 500 transformers
+155	501	5	August 24, 2021, 06:32:21 PM	2	Noisey unit
+156	DI503J	1	August 25, 2021, 11:07:11 AM	1	Error in capacitors C3, C7, C8 (ceramic instead of film)
+157	CP4500	3	August 26, 2021, 11:54:38 AM	1	CP4500 Setup with XT500
+158	CP5176	1	August 28, 2021, 09:33:21 AM	1	Meter LED's low brightness
+159	TS500	1	August 28, 2021, 09:38:42 AM	1	Meter LED's low brightness
+160	LA502	1	August 28, 2021, 09:42:04 AM	1	Meter LED's low brightness
+161	FirstAid	7	September 01, 2021, 01:00:12 PM	3	Solder type
+162	FirstAid	3	September 04, 2021, 03:46:10 PM	1	Very strange problem with Rupert Neve Design R6, CP5176 and LA502
+164	LA502	3	September 05, 2021, 09:21:55 PM	1	All LEDs locked on
+166	MP573	2	September 07, 2021, 03:25:53 PM	1	9 x 330u-25V are larger than before
+167	CP4500	8	September 08, 2021, 07:49:44 AM	4	Comp not passing audio
+169	MP512	5	September 12, 2021, 09:27:12 PM	2	kit kudos and questions
+171	CP4500	2	September 15, 2021, 03:34:25 AM	1	Setup for Meter
+172	products	3	September 25, 2021, 02:56:29 AM	1	SS CP4500
+173	EQ573	3	October 08, 2021, 07:58:34 PM	1	EQ-573 II user manual missing
+174	EQ573	3	October 09, 2021, 11:32:32 AM	1	MP573 link cable
+176	TS500	14	October 17, 2021, 11:02:09 PM	6	Everything works but high frequencies are getting lost somewhere
+177	SK25	2	October 22, 2021, 04:26:00 PM	1	les aops sont ils interchangeables ?
+178	MP512	2	October 22, 2021, 11:27:25 PM	1	Test pin
+179	EQ573	3	October 23, 2021, 11:51:06 PM	1	C8 keeps failing
+180	EQ573	5	October 25, 2021, 09:43:34 AM	3	WARNING : Error on C8 in EQ573-II (PCB REV 2.3)
+181	LA502	5	November 03, 2021, 07:55:16 PM	2	La 502 0 VAC ON OUTPUT
+182	CP4500	2	November 08, 2021, 06:18:50 PM	1	Test Voltages incorrect
+183	CP4500	4	November 10, 2021, 10:41:22 PM	1	DMM says 0.3 VAC instead of 3.0 VAC
+184	SK25	7	November 14, 2021, 12:59:58 PM	3	R10 Burnt on
+185	MC624	2	November 14, 2021, 06:59:18 PM	1	1% resistors
+186	CP5176	3	November 15, 2021, 09:19:15 PM	1	wobbly pots
+187	CP4500	4	November 20, 2021, 09:42:07 AM	2	VU Meter Jumps to 5 when there is power to my lunchbox, weird board measurements
+188	CP4500	12	November 25, 2021, 10:27:42 AM	5	CP4500 Setup trouble
+189	MP566	4	November 25, 2021, 09:36:20 PM	2	Shut down tube while not in use
+190	FirstAid	2	November 26, 2021, 10:04:35 PM	1	501 connector polarity with xt500 and jumper pins settings??
+191	LA502	8	November 28, 2021, 11:11:49 PM	4	Not working as expected during setup
+192	MP512	4	December 05, 2021, 06:15:53 PM	2	connector missing
+193	EQ573	1	December 10, 2021, 12:55:14 AM	0	EQ573-II  boost | cut not working on three bands. Help! SOLVED
+194	CP4500	5	December 14, 2021, 02:56:03 PM	2	Have I ruined my PCB ?
+195	LA502	4	December 15, 2021, 04:06:43 PM	2	irregular output level
+196	TS500	8	December 16, 2021, 07:44:03 PM	3	High Distortion
+197	MP566	2	December 25, 2021, 10:08:06 PM	1	No audio from preamp
+198	MP566	4	December 28, 2021, 11:59:57 AM	2	Noise when switching form MID to HIGH gain
+199	TS500	3	December 29, 2021, 10:18:50 PM	0	Drive Poti not working
+200	FirstAid	2	January 03, 2022, 10:55:49 PM	1	Lunchbox voltage
+201	LA502	2	January 04, 2022, 10:34:27 AM	1	La502 doesnt reach 15V AC
+202	MP566	21	January 07, 2022, 12:23:15 PM	9	signal check fail
+203	EQ573	7	January 11, 2022, 10:33:38 PM	3	EQ-573II dropouts in PRE Mode when linked to an MP573
+204	MP566	2	January 13, 2022, 11:46:38 AM	1	L1 and L2  different radial inductance ?
+205	CP4500	10	January 15, 2022, 01:14:42 PM	5	No output on L-channel when engaged ("In" pressed) - right channel fine
+206	MP566	2	January 15, 2022, 11:07:44 PM	0	Low voltage check failed
+207	CP4500	4	January 16, 2022, 05:22:21 PM	2	Second Channel not working
+208	501	9	January 18, 2022, 10:11:58 PM	4	Strange noise
+209	MP566	1	January 19, 2022, 09:38:56 AM	1	In case your MP566 doesn't work as expected
+210	MP566	3	January 19, 2022, 07:43:36 PM	1	48v Not Working
+211	CP4500	9	January 20, 2022, 05:34:36 PM	3	No LED or Meter Light
+212	FirstAid	3	January 22, 2022, 11:42:13 AM	1	Infos soudures
+213	MP566	6	January 27, 2022, 02:24:37 AM	3	Faulty MP566 - video and audio files
+214	LA502	5	January 30, 2022, 11:48:40 AM	2	C5 or not c5
+215	MP573	3	February 01, 2022, 08:27:24 AM	1	Tantale capacitor C20 plus lead position ? Doc number / board revision link ?
+216	CP4500	3	February 01, 2022, 12:05:56 PM	1	Actuator Button
+217	MP573	15	February 06, 2022, 08:52:53 PM	6	Problems setting up the MP573 - General power check
+218	LA502	16	February 08, 2022, 03:36:16 PM	7	Meter LEDs -12, -16, -20 are not lightning
+219	LA502	6	February 09, 2022, 10:11:20 PM	3	Behavior of the GR-LEDs has changed
+220	LA502	3	February 10, 2022, 08:34:34 PM	1	Problème de setup LA502
+221	LA502	1	February 11, 2022, 09:20:17 PM	0	Improper voltage reading
+224	LA502	3	February 27, 2022, 03:34:16 AM	1	No compression
+225	CP5176	3	February 27, 2022, 09:10:49 AM	1	Why an OFF switch and not an ON switch?
+226	MP573	8	February 28, 2022, 04:42:16 PM	3	Calibration
+227	MP573	5	March 01, 2022, 02:48:51 AM	2	MP573 STOPPED AFTER 2 WEEKS OF GREAT SOUND
+228	MP573	25	March 15, 2022, 10:06:23 PM	12	2 noisy preamps
+229	CP4500	14	March 16, 2022, 07:34:05 PM	6	Output issues
+230	LA502	4	March 18, 2022, 06:19:51 PM	1	VAC output reads 0
+232	MP573	13	March 20, 2022, 04:12:04 PM	6	Low output and distortion at lower gain levels
+233	MP573	7	March 20, 2022, 11:20:49 PM	2	MP573 - No Sound
+234	LA502	2	March 24, 2022, 12:37:27 PM	1	R5-R6 new layout
+235	CP5176	16	March 28, 2022, 07:25:18 AM	6	Need help with setup
+236	products	10	March 31, 2022, 05:48:47 PM	3	SS CP554 Diode bridge compressor
+237	CP4500	2	April 08, 2022, 11:51:25 PM	0	DMM readings wrong on PCB A for CP4500
+238	CP4500	25	April 10, 2022, 06:02:34 AM	9	Output Issues On CP4500
+239	CP5176	2	April 10, 2022, 01:31:07 PM	1	Need help with 2:1 to 20:1 ratios
+240	CP4500	3	April 13, 2022, 06:11:08 AM	1	Calibration and Instruction Issues
+241	CP4500	15	April 19, 2022, 12:34:01 AM	4	CP4500 Channels Have Different Volume.
+242	LA502	11	April 22, 2022, 06:57:34 PM	4	1vac on output
+243	LA502	3	April 24, 2022, 01:30:28 PM	0	RLY1: Solder all pins?
+244	LA502	16	April 24, 2022, 04:01:51 PM	8	LED MEtering
+245	SK25	3	April 25, 2022, 01:34:34 PM	1	Sk 25
+246	TS500	6	April 28, 2022, 05:13:44 PM	3	Distorted output - also in bypass
+247	MP573	13	May 09, 2022, 12:36:21 AM	6	MP573 works tests fine for 2 min then cuts out.
+248	products	3	May 09, 2022, 07:19:47 PM	1	MP599 / condenser microphone ?
+249	MP573	3	May 10, 2022, 03:59:13 PM	1	Output transistor bias issue?
+250	CP4500	3	May 12, 2022, 11:41:59 PM	1	79L12 Replacement
+252	CP4500	17	May 19, 2022, 06:01:19 AM	6	Unable to level match on Channel 2, voltage issues on channel 1
+253	MP573	5	May 23, 2022, 04:11:33 AM	2	Mp573 Volume trim to zero
+254	FirstAid	2	May 27, 2022, 09:09:49 AM	1	Problems identifing Parts
+255	CP4500	9	May 27, 2022, 10:03:54 PM	4	Channel 2 has very low level after connecting in and out in the wrong way
+256	FirstAid	3	May 31, 2022, 09:33:55 AM	1	Parts missing
+257	CP4500	4	June 01, 2022, 08:29:50 PM	2	Sound passing but no compression, Test Pin issue
+258	CP5176	5	June 02, 2022, 09:52:24 PM	2	Need help to find the mistake
+259	MP573	9	June 12, 2022, 07:49:01 PM	4	DI not working, noise
+260	MP573	23	June 13, 2022, 04:17:28 AM	9	MP573 Having issues after plugging in
+261	EQ573	5	June 13, 2022, 02:18:08 PM	2	cracking noise, when switching Lowcut Filter
+262	CP554	4	June 14, 2022, 12:55:01 PM	1	Zener Diode Markings
+263	TS500	6	June 16, 2022, 11:09:28 PM	3	Unit gain & calibration issues
+264	CP5176	4	June 21, 2022, 11:31:31 AM	1	Output Sound with no Low End after Setup
+265	EQP501	2	June 29, 2022, 09:25:39 AM	0	Problem with the Potentiometers
+266	EQ573	2	June 29, 2022, 09:38:24 PM	1	3 pin connector cable!!
+267	SK25	3	July 01, 2022, 07:52:21 PM	1	The glue on Diodes D5 & D6....
+268	CP5176	3	July 06, 2022, 07:34:27 PM	1	JMP 1
+269	MP573	3	July 08, 2022, 10:39:24 AM	1	MP 573 - no output anymore
+270	TS500	12	July 08, 2022, 10:10:21 PM	3	Weird stereo effect
+271	MC624	15	July 13, 2022, 10:45:55 PM	7	Quelques soucis lors des tests...
+272	MP566	25	July 19, 2022, 09:17:32 PM	12	MP566 not working
+274	MP573	5	August 15, 2022, 11:10:50 PM	2	Older model impedance switching
+275	CP554	21	August 16, 2022, 03:23:40 AM	10	Setup Troubleshooting
+276	MP573	5	August 17, 2022, 10:36:36 AM	2	TL074L replacement
+277	MP573	5	August 22, 2022, 07:01:44 PM	2	Strange behavior when internal connected to EQ573
+278	MP566	2	August 25, 2022, 07:29:09 PM	1	High Pitched Whine in 566
+279	501	3	August 28, 2022, 07:41:56 PM	1	Switcher is not working as expected
+280	EQ573	4	August 29, 2022, 07:13:21 AM	1	EQ573II - Lowband 70Hz - faint-to-no audio when selected
+281	TS500	6	September 02, 2022, 03:40:17 PM	1	TP2 à 0v
+282	LA502	2	September 07, 2022, 06:17:06 PM	1	Error is setup documentation?
+284	CP5176	3	September 23, 2022, 06:43:29 AM	1	Failed sidechain check
+285	LA502	4	September 27, 2022, 07:47:37 PM	1	Frequency dependent compression?
+286	EQ573	2	September 29, 2022, 04:44:25 AM	0	EQ573 Noise Machine
+287	AB528	3	October 04, 2022, 10:07:18 PM	1	AB528
+288	MP573	2	October 04, 2022, 10:13:07 PM	1	DI fet sk170 question
+289	AB528	2	October 16, 2022, 11:20:04 AM	1	AB528-Test guide?
+290	products	6	October 16, 2022, 08:44:08 PM	3	CP554, I need some guidance
+291	CP4500	2	October 16, 2022, 11:52:27 PM	1	Stereo Linking
+292	CP4500	18	October 25, 2022, 02:50:19 AM	7	Meter works as expected except on 2:1 ratio, where it stays on 4dB GR minimum
+293	CP4500	4	October 28, 2022, 02:10:30 PM	2	Stereo image changes
+295	CP554	10	October 31, 2022, 08:05:33 PM	4	Output transformer geometry - is this normal?
+296	MP573	2	November 06, 2022, 05:31:13 AM	1	Purchased Assembled but suddenly giving heavily distorted sound
+297	EQ573	2	November 15, 2022, 12:46:59 PM	1	EQ 573-II Signal is distorted ,and gained less then Bypass
+298	CP5176	4	November 22, 2022, 04:45:43 AM	2	Pop sound and some smoke upon testing
+299	AB528	3	November 26, 2022, 06:11:36 PM	1	AB528 Noisy in Bento 10S
+300	FirstAid	2	November 27, 2022, 02:04:27 PM	1	2-slot modules such as CP554
+301	CP4500	11	November 29, 2022, 08:54:42 PM	4	Issues with Midas L10
+302	LA502	13	December 01, 2022, 04:30:02 PM	5	Hissing LA502
+303	CP4500	8	December 07, 2022, 10:50:41 PM	4	Can't Trim 1st Channel
+304	TS500	5	December 08, 2022, 08:25:11 PM	2	No Output - solved!
+305	CP5176	4	December 16, 2022, 01:05:29 PM	2	Different output volume levels
+326	CP554	3	January 06, 2023, 06:08:41 PM	1	Setup - no 0dB
+327	CP554	16	January 14, 2023, 12:26:27 PM	7	CP554 setup-guide point 13
+328	MP573	4	January 14, 2023, 03:01:51 PM	2	Intense humming in audio
+329	TS500	7	January 16, 2023, 02:53:44 PM	1	TS500 acting like an "expander"
+330	AB528	7	January 17, 2023, 07:40:36 PM	2	AB528 question
+331	CP4500	3	January 19, 2023, 04:59:01 PM	1	Testing CP4500 without lunchbox
+332	MP573	2	January 27, 2023, 05:45:01 PM	1	1N4004 Diode
+333	MP573	18	January 29, 2023, 04:34:36 PM	6	No Input
+334	501	5	January 31, 2023, 06:55:02 AM	2	Can I Replace The Kit Resistors
+335	AB528	6	January 31, 2023, 05:46:49 PM	2	Problème alimentation AB528
+336	DI503J	11	February 03, 2023, 03:14:46 PM	4	R31 problem
+337	LA502	3	February 05, 2023, 02:24:24 AM	1	All LEDs on - RESOLVED
+338	CP4500	4	February 09, 2023, 03:30:02 AM	2	Replacing 7XL12 with drop in LDO LT3045
+339	MP573	2	February 12, 2023, 05:57:28 PM	1	Question about Gain Staging
+340	MP573	6	February 14, 2023, 03:27:47 AM	2	Leftover Components after build
+341	MU524	5	February 17, 2023, 06:28:41 AM	2	VARI-mu build
+342	MC624	2	February 17, 2023, 08:22:01 PM	1	Midi Control is this a possible Mod?
+343	MC624	1	February 18, 2023, 12:10:51 PM	1	MC624 Serial Communication Protocol
+344	CP4500	3	February 19, 2023, 07:46:03 PM	1	Channel 2 stopped working
+345	FirstAid	1	February 20, 2023, 11:35:02 AM	1	MOVED: VARI-mu build
+346	FirstAid	1	February 20, 2023, 11:38:40 AM	1	MOVED: AB528 question
+347	MU524	1	February 20, 2023, 11:55:28 AM	1	In case your MU524 doesn't work as expected
+349	MU524	6	February 21, 2023, 03:48:02 PM	3	My testresult initial conditions
+350	TS500	5	March 05, 2023, 04:53:52 PM	2	Test results and question (30 IPS "roll-off" in the highs)
+352	MU524	13	March 09, 2023, 08:58:07 PM	5	Problems with my build
+353	CP4500	8	March 16, 2023, 11:07:45 AM	4	CP4500 Threshold doesn't work
+354	products	2	March 20, 2023, 10:33:07 AM	1	Testenvironment
+355	EQ573	25	March 21, 2023, 10:42:37 AM	12	Problems checking the EQ573 II
+356	MP512	6	March 29, 2023, 05:43:35 AM	3	Phantom Power At About 4.5v
+357	CP4500	4	March 31, 2023, 01:48:00 AM	2	Possible to replace PCB C and components?
+358	MP573	2	April 13, 2023, 10:29:44 PM	1	Power Strip did not start
+359	CP4500	3	April 15, 2023, 06:41:43 PM	1	CP4500 Ratio Reversed?
+362	EQ573	3	April 20, 2023, 11:31:36 PM	1	No sound when linking MP573 and EQ573II with connector cable
+363	CP4500	8	April 22, 2023, 08:04:11 PM	4	CP4500 setup issue
+364	AB528	6	April 23, 2023, 08:30:14 AM	3	AB528 in a Trident Deca Dent chassis?
+365	MP573	9	April 25, 2023, 04:49:49 PM	4	MP573 failed setup guide check after running for 2 years
+366	CP5176	3	April 28, 2023, 10:08:05 AM	1	Gain reduction meter IC's
+367	CP554	5	May 04, 2023, 07:04:42 PM	2	Modification on CP554 for stereo work
+368	EQ573	3	May 08, 2023, 10:17:25 AM	1	Frecuency response EQ573-II when active
+369	CP4500	3	May 21, 2023, 08:48:30 PM	1	R104 Smoking When Pressing "IN"
+370	CP5176	2	May 22, 2023, 09:58:34 AM	1	Setup step 4 values not as precise as expected
+371	MU524	2	May 22, 2023, 03:33:39 PM	1	Problem with MU524
+372	MP512	11	May 24, 2023, 09:59:31 AM	5	Noisy signal without low-end
+373	MU524	4	May 25, 2023, 09:26:32 AM	2	MU624 input level and output potentiometer
+374	MU524	17	May 28, 2023, 11:40:57 AM	7	No AC volage from TP1 on
+375	MP573	4	May 30, 2023, 10:44:51 AM	2	DI Not Working
+376	DI503J	9	May 31, 2023, 09:31:44 AM	4	Reamping signal very low. Assembly error and how to measure?
+377	MP573	3	June 05, 2023, 11:03:59 AM	1	No power on just finished assembly
+378	MU524	25	June 14, 2023, 06:22:05 PM	11	MU 524
+379	AB528	6	June 17, 2023, 10:56:52 AM	2	AB528 phantom power issue
+380	CP4500	23	June 18, 2023, 01:22:14 AM	11	Meter Light not working
+381	CP4500	3	July 04, 2023, 12:24:19 AM	1	Positive - Negative Rail Issues
+382	EQP501	2	July 08, 2023, 06:51:10 AM	1	No Opamp with kit
+383	AB528	5	July 08, 2023, 11:32:09 AM	2	MP AB528
+384	products	1	July 08, 2023, 06:41:22 PM	1	MOVED: MP AB528
+385	MP566	5	July 25, 2023, 10:16:06 PM	2	High Voltage running away
+386	CP4500	4	August 08, 2023, 12:20:25 AM	2	Comp not engaging when ‘in’
+387	CP554	2	August 15, 2023, 11:00:53 AM	1	JMP1 Missing CP554
+388	MP566	9	August 15, 2023, 10:40:26 PM	4	Stops working after some time after years in use
+389	CP554	1	August 18, 2023, 11:49:03 AM	1	In case your CP554 doesn't work as expected
+390	AB528	4	August 19, 2023, 05:14:18 PM	2	Noisy/Clicky
+391	AB528	6	August 28, 2023, 03:29:51 PM	3	AB528 DI not working
+392	DI503J	5	September 02, 2023, 12:19:48 AM	2	Old vs New
+393	MP573	6	September 05, 2023, 11:48:32 AM	3	MP573 - No low end
+394	LA502	4	September 06, 2023, 04:42:34 PM	2	Two LA502 with different output levels
+395	TS500	2	September 15, 2023, 02:46:00 PM	1	Way to adjust head bump amount
+396	CP5176	2	September 18, 2023, 10:43:01 AM	1	Trouble with FET setup
+397	CP554	3	September 25, 2023, 09:55:30 AM	1	CP554 Setup step 6 and 7
+398	MP573	14	October 07, 2023, 12:12:06 AM	6	noise floor issue
+399	MP573	11	October 09, 2023, 05:00:24 PM	5	MP573 No input after assembling
+400	MU524	4	October 09, 2023, 06:41:33 PM	2	MU 524 build problems
+402	CP5176	16	October 11, 2023, 11:17:27 PM	7	No audio passing on my 5176
+403	CP554	2	October 17, 2023, 12:49:55 AM	1	Suddenly no output! Help please
+404	MU524	25	October 18, 2023, 02:40:19 PM	10	My Problems begin at step 6 of setup
+405	MP573	2	October 19, 2023, 12:09:31 PM	1	How much deviation of the voltages is acceptable during setup?
+406	CP4500	4	November 04, 2023, 01:23:00 AM	2	R42 on PCB A immediately smoking after powering up
+407	MC624	3	November 04, 2023, 09:00:12 PM	0	Back panrl assembly
+408	MC624	2	November 11, 2023, 12:05:21 AM	1	REM624 Mono & Diff Not Functioning
+410	501	2	November 14, 2023, 06:24:33 PM	1	unable to entirely close switcher shield
+411	EQP501	2	November 24, 2023, 08:25:41 PM	1	PCB missing metalized pads?
+412	CP4500	4	November 27, 2023, 08:00:06 PM	2	Reading 0v on -V (-16v indicator blinking on lunchbox)
+413	SK25	8	November 28, 2023, 04:41:11 AM	3	SK-25 half as loud as it should be
+414	FirstAid	6	November 30, 2023, 08:15:56 AM	2	MP566 - Missing DPDT Switches
+415	CP5176	3	December 01, 2023, 01:32:49 AM	1	Siamesed pads on Front PCB - is this correct?
+416	CP5176	8	December 02, 2023, 02:48:09 AM	3	CP 5176 no output
+417	MP566	10	December 02, 2023, 07:03:25 AM	5	LED Goes Green, But Not Red
+418	MU524	5	December 02, 2023, 04:19:24 PM	2	Is a THAT1246 a Suitable Substitute for OPA2134?
+419	CP4500	5	December 05, 2023, 12:08:17 AM	2	Channels keep becoming unbalanced
+420	MP573	3	December 06, 2023, 06:21:49 PM	1	Lunchbox Aux I/O vs MP573
+421	products	1	December 07, 2023, 02:52:14 AM	0	MP566 & MU524 - Sonic Delight!
+422	CP4500	22	December 07, 2023, 09:49:24 PM	9	Unbalanced channels + + +
+423	CP5176	7	December 11, 2023, 01:22:40 PM	3	noisy/hiss output
+424	MP573	13	December 11, 2023, 08:46:43 PM	5	MP573 Distorted sound and malfunction
+425	MU524	3	December 15, 2023, 08:02:28 AM	1	Proper Stereo Use
+426	MU524	4	December 15, 2023, 03:12:24 PM	1	Tone Imbalance Between Two MU524
+427	EQ573	8	December 16, 2023, 06:52:48 AM	3	Part missing and a few broken ones.
+428	CP5176	2	December 17, 2023, 11:45:14 PM	1	DOA issue or Circuit Issue?
+429	MP573	10	December 20, 2023, 04:36:13 PM	3	No input after assembling. Please help
+430	LA502	6	December 24, 2023, 04:33:28 PM	2	LA502 erratic output
+431	MP599	8	January 02, 2024, 02:19:55 PM	4	MP599 preamp phantom problem
+432	products	1	January 02, 2024, 04:51:12 PM	1	MOVED: MP599 preamp phantom problem
+433	DI503J	2	January 02, 2024, 04:57:10 PM	1	Schematics and trimpot
+435	MP573	3	January 03, 2024, 10:10:29 AM	1	Resistor values
+437	MU524	2	January 03, 2024, 10:31:41 PM	1	48 DC volts reading
+438	MP599	14	January 07, 2024, 06:33:32 PM	6	MP599 preamp not working
+439	CP554	4	January 12, 2024, 09:52:12 PM	2	CP554 and Matching
+440	products	1	January 13, 2024, 11:41:27 AM	1	MOVED: CP554 and Matching
+441	DI503J	2	January 17, 2024, 10:04:15 AM	1	Noise and no preamp/distortion gain
+442	CP554	2	January 17, 2024, 10:11:06 PM	1	R32 burning
+443	LA502	10	January 24, 2024, 12:32:53 AM	4	LA502 - Only 12V output during Setup Step 5
+459	CP5176	11	January 25, 2024, 02:09:14 PM	5	Different input level on stereo pair
+460	MP573	3	January 28, 2024, 04:00:21 PM	1	Resistor replacement
+461	DI503J	7	February 04, 2024, 10:21:51 AM	3	Crunchy sounding Preamp pot
+462	MP573	25	February 04, 2024, 04:00:27 PM	11	MP573 general power check and deviating DC voltages
+463	products	2	February 10, 2024, 08:59:04 AM	1	To pre or not to pre, that is the question
+464	MP566	2	February 11, 2024, 08:51:07 PM	1	P1/P2 100K LogB Pots
+465	MU524	15	February 11, 2024, 09:30:57 PM	6	Light Hiss/Noise
+466	CP554	18	February 13, 2024, 09:01:46 PM	8	CP554 can't pass Setup process point 6
+467	MU524	7	February 19, 2024, 04:41:42 PM	2	Sudden appearance of noise that will not go away
+468	EQ573	3	February 20, 2024, 10:47:59 AM	1	EQ573-II noisy in pre mode
+469	EQ573	2	March 01, 2024, 09:45:28 PM	1	Glitching high shelf rotary switch
+470	DI503J	2	March 07, 2024, 01:45:24 PM	1	Schematic error 404
+471	MP512	22	March 10, 2024, 06:55:15 PM	10	Problème d'alimentation fantôme
+473	MU524	5	March 12, 2024, 01:34:08 PM	2	MU524- output potentiometer voltage, meter adjustment, and ringing in audio
+474	products	6	March 21, 2024, 09:19:36 PM	2	Preamp suggestion
+475	FirstAid	2	March 22, 2024, 04:13:00 AM	1	MP573 transistor replacement
+476	CP5176	7	March 24, 2024, 02:30:34 AM	3	noise/hiss on output (again)
+477	LA502	4	March 31, 2024, 04:26:43 AM	2	Gain Reduction Meter & Compression is extremely sensitive
+478	CP4500	4	April 03, 2024, 11:53:55 PM	2	Compression happening randomly
+479	CP554	9	April 05, 2024, 08:39:43 PM	4	Can’t get 3v in step 5 in setup
+480	CP5176	4	April 06, 2024, 06:18:22 AM	2	GR Meter not lighting up, D8 and D16 LED shows a short between pads
+481	MU524	2	April 12, 2024, 12:46:21 AM	1	Mono / ST.L vs. ST.R
+482	MU524	10	April 19, 2024, 12:44:47 PM	5	Cant find problem in my build
+483	MP573	6	April 19, 2024, 03:54:46 PM	2	MP573 low signal level
+484	CP4500	3	May 04, 2024, 07:42:13 PM	1	CP4500 meter intermittently unresponsive
+485	MP573	3	May 06, 2024, 09:27:28 AM	1	MP573 unstable, volume drop
+486	DI503J	9	May 10, 2024, 04:39:33 AM	4	Extremely low output
+487	TS500	2	May 16, 2024, 02:30:37 PM	1	Meter LED strange fault, D8 reacting like it is D13
+488	MU524	5	May 17, 2024, 03:34:22 AM	2	Step 8 in the calibration instructions
+489	MU524	4	May 17, 2024, 07:22:19 AM	2	Very low sound from unit after working properly for weeks
+490	MP573	3	May 19, 2024, 08:45:23 PM	1	No Output
+491	CP554	2	May 20, 2024, 03:56:13 PM	1	Attack times
+492	MP573	3	May 20, 2024, 10:14:59 PM	1	Where to check for faulty transormator?
+493	MC624	5	May 21, 2024, 04:29:55 AM	2	Problem with headphone outputs on MC624
+494	FirstAid	2	June 01, 2024, 03:40:08 AM	1	Need help with 573EQ, solder on gold connectors
+495	AB528	11	June 05, 2024, 03:56:47 PM	5	Preampli AB528
+496	MU524	15	June 10, 2024, 01:10:37 AM	7	AudioPath Test Question
+497	MP566	3	June 10, 2024, 12:12:59 PM	1	Solder bridge on C9 and C10?
+498	AB528	1	June 12, 2024, 05:15:00 PM	1	In case your AB528 doesn't work as expected
+499	MU524	2	June 20, 2024, 05:45:58 PM	1	Match des potentiomètres et bruit sur second MU524
+500	LA502	2	June 25, 2024, 12:53:18 PM	1	LA502 - PCB 1.2->1.3 C5 47p cap
+501	MP573	5	July 01, 2024, 12:57:10 AM	2	Bias Adjust
+502	products	1	July 13, 2024, 01:53:23 PM	0	noise in mp(5)73
+503	MP566	3	July 16, 2024, 02:05:23 PM	1	C4 and R51 specs
+504	FirstAid	2	July 18, 2024, 12:39:20 AM	1	MP512 Outputs random static
+505	MP573	9	August 01, 2024, 01:40:36 PM	4	MP573 problems with new build
+506	MP573	3	August 03, 2024, 05:54:28 AM	1	Input impedance of older, non-switchable MP573?
+507	MP573	4	August 05, 2024, 03:57:15 PM	2	MP573, Ripped up pad at R39, location of GND(V) ?
+508	MP573	10	August 05, 2024, 11:11:32 PM	5	Blown capacitor
+509	MU524	5	August 18, 2024, 06:31:52 PM	2	Different output levels
+510	CP554	4	August 20, 2024, 10:29:40 PM	2	What is the correct way to stereo link two CP554 units?
+511	AB528	6	August 22, 2024, 02:22:47 PM	3	Problème de gain sur AB528
+512	MP573	3	August 27, 2024, 08:24:58 PM	1	Short circuit check, brief readings.
+513	EQ573	4	September 07, 2024, 07:16:19 PM	2	12-position switch has too many legs?... (Three pole switch, one pole on PCB)
+515	CP4500	2	September 12, 2024, 08:36:29 PM	1	Meter lights dont turn off when in bypass
+516	CP4500	6	September 13, 2024, 11:08:40 PM	3	No output when engaged
+517	FirstAid	3	September 16, 2024, 12:24:36 AM	1	sk49 missing neoprene tubing and copper wire
+518	AB528	7	September 21, 2024, 05:09:16 AM	2	First power on burned resistors
+519	AB528	4	September 28, 2024, 07:20:05 AM	2	300 vs 1200 ohms?
+520	MP573	22	October 05, 2024, 08:35:32 PM	8	300 Ohm not working + suddenly change in output volune
+521	EQ573	5	October 10, 2024, 05:29:33 PM	2	High pass not working EQ573-II
+522	MU524	2	October 15, 2024, 04:18:59 AM	1	MU524 - P1 Pot Part Number (10k LogB)
+523	MU524	2	October 18, 2024, 10:49:24 PM	1	Fried Resistors
+524	LA502	4	October 25, 2024, 02:18:37 PM	2	LA502 setup question / potential problem
+525	MC624	3	October 26, 2024, 02:06:54 AM	1	high offset on u2/u5
+527	AB528	5	December 01, 2024, 03:31:11 AM	2	part J1a damaged
+528	TrueGrit	11	December 09, 2024, 11:15:25 AM	5	TRUE GRIT
+529	products	1	December 10, 2024, 04:26:52 PM	1	MOVED: TRUE GRIT
+530	AB528	12	December 10, 2024, 10:17:19 PM	5	Strange Frequency Response
+531	AB528	6	December 22, 2024, 01:52:41 AM	2	Désouder J1b et J2b
+532	AB528	21	December 23, 2024, 01:55:06 AM	9	2e unité: Pas de son et voltages sur F et I problématiques
+533	MC624	4	December 26, 2024, 03:41:15 PM	2	MC624+REM624 issues
+534	EQP501	2	December 27, 2024, 09:22:08 PM	0	Output of device is very low
+536	MP573	5	December 30, 2024, 07:23:57 PM	2	MP573 output impedance
+562	MP566	13	January 08, 2025, 04:33:39 PM	6	Tension trop basse en phase de test 4 (Vérification de la basse tension)
+563	MP573	2	January 24, 2025, 05:05:00 PM	1	Damaged Pad at R55 Bridge to C33 MP73
+564	MP566	20	January 25, 2025, 11:56:58 AM	9	MP566 not working.
+565	MU524	4	February 03, 2025, 04:43:47 AM	2	Output makeup gain not functioning
+566	MP573	6	February 06, 2025, 11:47:33 AM	2	No DI input: what did I forgot in the calib prodedure? [SOLVED]
+567	MC624	9	February 11, 2025, 11:04:34 AM	4	No function of -12db over inputs ans outputs
+568	CP4500	2	February 15, 2025, 11:48:23 PM	1	CP45000 Bypass issue
+571	MP573	3	February 17, 2025, 06:48:08 PM	1	MP573 no output
+575	AB528	3	February 17, 2025, 07:39:31 PM	1	AB528 noise
+576	MC624	10	February 26, 2025, 06:23:16 PM	4	Remote unit not communicating with MC624
+577	AB528	2	February 28, 2025, 04:26:42 PM	1	Mic Noise?
+578	MP512	14	March 03, 2025, 10:19:29 PM	6	LED activity reflected in sound
+579	MU524	6	March 05, 2025, 03:04:06 AM	2	Hissing Noise on Output only - Voltage Regulator?
+580	CP4500	8	March 06, 2025, 10:03:12 PM	4	CP4500 - No output and incorrect voltages
+581	AB528	3	March 07, 2025, 06:08:21 PM	1	SW3 inversé
+583	MU524	11	March 21, 2025, 07:50:22 PM	5	something wrong with my build
+584	MU524	3	March 25, 2025, 01:11:30 PM	1	Q4 orientation
+585	EQ573	5	March 27, 2025, 04:56:04 PM	2	573 there's no audio signal when I select XLR.
+586	MU524	3	April 01, 2025, 11:37:55 AM	1	Tube PCBs
+2539	MU524	2	April 21, 2025, 03:19:03 PM	1	TR4 will only go down to 5V
+6139	MU524	2	April 24, 2025, 01:40:27 AM	1	Tube ECC189 de remplacement
+7317	TrueGrit	5	April 26, 2025, 03:18:17 PM	2	True grit / Relais RLY1
+7332	EQ573	1	May 03, 2025, 02:20:00 AM	0	Thank you - these EQs are so good!
+7333	MU524	13	May 03, 2025, 04:35:31 PM	6	MU 524 Stuck on Step 7
+7334	MP573	4	May 04, 2025, 01:52:49 AM	1	Laster Version of the Assembly Docs, Docs-24
+7335	MU524	5	May 10, 2025, 04:43:05 PM	2	manque JmP1 et ref transistor
+7336	MU524	16	May 21, 2025, 07:18:49 AM	6	MU524 Low Tube PCB Voltage
+7337	EQ573	3	May 24, 2025, 11:13:38 AM	1	Knob issue
+7338	MU524	13	May 26, 2025, 11:04:22 AM	6	test step 6 voltage
+7339	501	4	June 01, 2025, 05:54:19 PM	2	Dead Transformer?
+7340	MP573	4	June 02, 2025, 04:48:15 PM	1	Missing Capacitors
+7341	EQ573	2	June 05, 2025, 01:10:56 PM	1	Stereo Link
+7342	MP573	6	June 05, 2025, 01:46:59 PM	2	Tension identique entre CN2 branché ou débranché
+7343	MP573	3	June 22, 2025, 11:53:15 PM	1	C34 Film Capacitor Placement
+7344	EQ531T	23	June 30, 2025, 10:54:43 AM	9	EQ531T build
+7345	products	1	June 30, 2025, 03:18:00 PM	1	MOVED: EQ531T build
+7346	EQ531T	1	July 02, 2025, 05:14:40 PM	1	In case your EQ531T doesn't work as expected
+7347	LA502	1	July 05, 2025, 03:20:41 PM	0	LA502 Losing lower Freq
+7348	MP573	5	July 07, 2025, 03:10:31 AM	2	Short Circuit Test
+7349	MP573	2	July 15, 2025, 04:14:33 PM	1	Repairing a MP573 with no sound
+7350	SK49	2	July 16, 2025, 03:47:51 PM	1	SK49: praise and a question...
+7351	products	1	July 17, 2025, 10:33:13 AM	1	MOVED: SK49: praise and a question...
+7352	EQ531T	6	July 24, 2025, 08:45:37 PM	3	more bottom freq im EQ531T
+7354	MU524	4	July 27, 2025, 12:46:40 AM	2	Step 9-10 side chain setup
+7355	MP573	3	August 03, 2025, 04:09:31 PM	1	R47 and R20 Differences
+7356	CP4500	25	August 04, 2025, 09:04:21 AM	11	CP4500 Cannot level match and incorrect voltages in step 1.6
+7357	EQP501	21	August 04, 2025, 11:46:35 AM	10	Son faible et pas d'EQ
+7358	MU524	6	August 05, 2025, 01:00:54 AM	3	Stereo Right Kit
+7359	MP573	15	August 05, 2025, 06:37:22 PM	7	MP573 Voltage not dropping when Transformer is Connected
+7360	MP512	2	August 08, 2025, 10:14:57 AM	1	Mp512 kit components question
+7361	MP573	16	August 10, 2025, 09:15:44 PM	8	MP573 LED not behaving correctly
+7362	MU524	16	August 18, 2025, 02:42:02 AM	7	Stuck on step 7
+7363	MP573	9	August 21, 2025, 10:04:16 PM	3	MP573 weird behavior (no volume after 20)
+7364	MP573	14	August 25, 2025, 03:11:47 AM	5	Loud Pop When Changing dB Rotary Switch
+7365	products	1	August 25, 2025, 11:13:56 PM	0	Audio Precision plots?
+7366	products	5	September 08, 2025, 05:04:27 PM	2	Christmas wish-list new modules suggestion!
+7367	MP566	4	September 12, 2025, 02:01:03 PM	2	MP566 fault troubleshooting help needed.
+7368	EQ573	3	September 27, 2025, 04:15:39 AM	0	Ceramic Capacitor Issue
+7369	EQ573	3	October 08, 2025, 09:08:02 PM	1	Hi Frequiency "Hiss" when it is at pre mode
+7370	AB528	4	October 13, 2025, 03:08:30 PM	2	The T1
+7372	LA502	5	October 19, 2025, 12:23:43 PM	2	Absolutely no gain working.
+7374	FirstAid	6	October 28, 2025, 12:08:46 PM	3	lunchbox help noise and buzz.
+7375	EQ573	15	October 30, 2025, 03:25:29 PM	7	Signal going through the unit but it doesn’t effect the sound
+7376	SK49	13	November 07, 2025, 07:15:38 AM	6	How long is the 7-pin XLR cable that comes with the SK49 kit?
+7377	EQ573	5	November 13, 2025, 03:37:45 PM	2	First three frequencies on the mid band not working
+7378	MP566	3	November 16, 2025, 11:44:42 PM	1	MP566 no DI sound
+7379	MP573	2	November 20, 2025, 09:48:28 AM	1	bruit de pok aleatoire sur entrée micro
+7380	CP5176	8	November 25, 2025, 07:07:08 AM	4	CP5176 only compresses in 20:1 / SLAM mode
+7381	MP566-II	3	December 09, 2025, 12:45:20 PM	1	Several issues building the MP466-2
+7382	EQ573	3	December 10, 2025, 06:22:01 PM	1	R50 wrong resistor value/colour coding
+7383	MP599	1	December 11, 2025, 06:13:17 PM	1	MOVED: Several issues building the MP466-2
+7384	EQP501	6	December 13, 2025, 06:31:13 PM	3	Switch issue
+7385	MU524	22	December 27, 2025, 04:43:53 PM	10	Initial AC voltage jump
+7386	MU524	7	January 02, 2026, 11:13:52 PM	3	MU524 is noisy
+7387	CP4500	15	January 06, 2026, 02:12:11 PM	6	Bad power voltages and reversed THAT1246
+7388	CP5176	7	January 06, 2026, 04:34:27 PM	3	Modification HPF cp5173
+7389	products	1	January 07, 2026, 10:19:32 AM	1	MOVED: Modification HPF cp5173
+7391	MU524	1	January 15, 2026, 09:21:00 AM	0	Hiss when recording
+7392	MU524	4	January 19, 2026, 10:54:40 AM	2	STEP 6 OUT 1Vac
+7393	CP5176	14	January 19, 2026, 12:09:15 PM	7	No sound CP5176
+7394	EQ250	4	January 21, 2026, 03:48:27 PM	2	EQ 250 setup question
+7395	products	1	January 21, 2026, 06:16:01 PM	1	MOVED: EQ 250 setup question
+7396	MC624	2	February 03, 2026, 02:33:10 AM	1	12 year old manual recommendations outdated
+7397	DI503J	3	February 04, 2026, 06:30:55 PM	1	DI503J triple DI output buffer
+7398	AB528	6	February 06, 2026, 02:17:46 AM	3	AB528 DI not working
+7399	DI503J	2	February 10, 2026, 05:39:49 PM	1	Broken pads on potentiometer board
+7400	EQ573	8	February 15, 2026, 02:40:08 PM	4	EQ573-II doesn't play sound
+7401	CP5176	6	March 03, 2026, 06:25:40 PM	3	My CP 5176 is very quiet on the input stage
+7402	CP554	2	March 05, 2026, 03:39:16 AM	1	V+ and V- voltage
+7403	TS500	2	March 05, 2026, 03:58:56 PM	1	“bump” problem
+7404	MP573	2	March 13, 2026, 02:30:03 PM	1	Inline-attenuator after MP573 and before interface
+7405	CP554	25	March 17, 2026, 03:25:12 AM	11	Cant get 3v at step 5
+7406	MU524	25	March 26, 2026, 06:40:57 AM	11	Low output voltage step 6
+7407	CP5176	3	April 13, 2026, 12:30:02 PM	0	2nd CP 5176 Failed at TP3 Troubleshooting
+7408	MP573	4	April 20, 2026, 08:07:07 PM	2	Second hand MP573 with -6dB level drop
+7409	MU524	1	April 30, 2026, 11:37:30 AM	0	pair of MU524 - crackling/noise/hiss
+7410	products	3	April 30, 2026, 05:05:24 PM	1	LA502T Tube Compressor Setup
+7411	MP566-II	8	May 07, 2026, 09:10:04 PM	4	Possible ICs fried MP566-II
+7413	SK49	2	May 18, 2026, 06:09:45 AM	1	SK49 pair on a live orchestra
+7414	MP566	6	May 18, 2026, 08:37:45 AM	3	5.66 Problems
+7415	TS500	2	May 21, 2026, 12:54:12 PM	1	TS-500 VU meter setup
+7416	TS500	2	May 21, 2026, 10:11:52 PM	1	Tape head coil signal audible
+7417	AB528	8	May 28, 2026, 07:09:12 PM	4	AB528 build has an abnormally high noise floor
+7419	LA502T	1	June 18, 2026, 06:53:57 PM	1	LA502T REV1.4 modifications
+7420	SK49	2	June 30, 2026, 11:53:50 PM	1	Shockmount elastic
+7421	TrueGrit	3	July 01, 2026, 05:23:50 PM	1	True Grit (Kit) not working
+7422	LA502	3	July 05, 2026, 07:09:26 AM	1	R5 100K reads 26.6K after soldering it in... correct? DOC24
+7423	FirstAid	1	July 05, 2026, 06:08:00 PM	1	MOVED: True Grit (Kit) not working
+7424	LA502	9	July 13, 2026, 04:16:31 AM	3	502 Compressor not working - test results.
+7425	EQ573	10	July 15, 2026, 04:39:16 PM	3	EQ573-II ran in my lab
+7426	TrueGrit	8	July 19, 2026, 09:49:37 AM	4	TRUE GRIT Problème
+7427	MP566-II	12	July 29, 2026, 09:58:29 AM	5	Green LED (LD2) does not light
+7428	MP566-II	9	July 29, 2026, 03:18:34 PM	4	MP566-II Phantom Power problem - signal fades to zero
+7429	LA502	4	August 10, 2026, 08:03:50 PM	1	Release time feels bit fast
+7431	MP512	6	August 17, 2026, 08:03:05 PM	3	Clipping/distorting noise on High Z input
+7432	MP566-II	4	August 20, 2026, 07:06:17 PM	2	Signal gets heavy distorted and very quiet.
+7433	LA502	7	August 21, 2026, 02:04:05 AM	3	V- Rail returns low
+7434	MP573	5	August 31, 2026, 01:35:06 PM	2	MP573 Build - No Output with XLR Connector
+7435	CP5176	6	September 08, 2026, 06:48:40 PM	2	SK25 output collapses and develops large negative DC offset at higher input
+7436	LA502T	3	September 16, 2026, 04:49:52 PM	1	Some wrong parts in the kit.
+7437	LA502T	7	September 30, 2026, 10:34:40 PM	2	Release time, and a couple other oddities
+7438	LA502T	10	October 07, 2026, 10:23:14 PM	4	test procedure - having trouble
+7439	CP4500	5	October 26, 2026, 01:29:32 PM	2	Make up gain no longer working
+7440	501	3	November 02, 2026, 06:12:50 PM	1	orientation of inductor coil
+7442	MP566-II	2	November 08, 2026, 09:51:50 PM	1	Missing C19 and Frequency Response
+7443	products	4	November 28, 2026, 11:20:29 PM	2	MU524 and the THAT1646
+7444	LA502	2	December 02, 2026, 08:33:15 AM	1	Older build started acting up
+7445	MP573	2	December 09, 2026, 03:49:26 PM	1	MP73 v1.3 with recurrent problem with vtb9045

@@ -1,0 +1,4 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch datasheet https://kraft-werk.tech/catalog-page/5002-a-api-500-series --plan P437A --quote Electrically\,\ the\ 5002-A\ is\ identical\ to\ our\ 5002K\ and\ 5002KT\ models. --root .
+logged S004 [datasheet] https://kraft-werk.tech/catalog-page/5002-a-api-500-series OPENED FOUND tool=kit-fetch evidence=sources/ev/S004.txt sha=93093612c0b3
+saved 7/16 content image(s) next to the evidence: LOOK at them (Read) before concluding
+rc=0

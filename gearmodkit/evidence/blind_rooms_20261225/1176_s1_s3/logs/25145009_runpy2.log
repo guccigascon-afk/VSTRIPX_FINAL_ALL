@@ -1,0 +1,15 @@
+$ python3 dsp/run.py check
+PASS guard negative control: new
+PASS guard negative control: reset
+PASS guard negative control: malloc
+FAIL core RT/reset/finite/silence/bypass-PDC, five rates
+daw_stress_44k: cpu=170.4% peak=1.48 (limit <=16.0, cpu<100%)
+FAIL daw_stress_44k CPU overload: 170.4% >= 100%
+rate=44100 latency=76 accumulated_failures=1
+rate=48000 latency=76 accumulated_failures=1
+rate=88200 latency=76 accumulated_failures=1
+rate=96000 latency=76 accumulated_failures=1
+rate=192000 latency=76 accumulated_failures=1
+alloc=0 free=0 failures=1
+PASS model/runtime contracts
+rc=1

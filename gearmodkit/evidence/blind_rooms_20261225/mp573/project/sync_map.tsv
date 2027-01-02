@@ -1,0 +1,17 @@
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+# Ví dụ (bỏ dấu # để dùng; dòng có # bị mọi tool bỏ qua):
+#R35	R35+RV1	ví dụ: hằng DSP = tổng hai ref (trimmer ở trị số danh định)	hãng
+#VP	-	ví dụ: rail đặt tên như node trong netlist; setup guide, test point	số đo hãng	24
+#T1_LM	-	ví dụ: Lm mỗi cuộn sơ cấp; datasheet không công bố, `ac --sens` cho dưới ngưỡng trong 20 Hz–20 kHz	PLACEHOLDER	5
+#T1_DCR_P	-	ví dụ: DCR mỗi cuộn sơ cấp, datasheet hãng	hãng	24
+#kRon	-	ví dụ: không phải linh kiện netlist (DG412 Ron fixture 25 ohm)	UNVERIFIED
+VP	-	rail V+ to TP2 with the output transformer connected, setup guide step 3 (ss_mp573_setup02 p.1)	hãng	24.0
+T1_LM	-	H of ONE primary winding, open secondary: 9.46 / 9.55 H measured on a Marinair 10468, the part VTB9045 copies (gdiy_m10468 post 1)	PROXY	9.5
+T1_DCR_P	-	24 ohm per primary winding, carnhill_guide p.8	hãng	24
+T1_DCR_S	-	130 ohm per secondary winding, carnhill_guide p.8	hãng	130
+T1_K	-	leakage 6.00 mH seen at the series primary with the whole secondary shorted, 10468 (gdiy_m10468 post 1): 1 - 6.0m/(4 x 9.5)	PROXY	0.999842
+T2_LM	-	H of ONE primary winding: 1.31 H for both in series / 4, VTB1148 (same electrical part, other mounting) measured by Whoops (gdiy_lo1166_table)	PROXY	0.3275
+T2_DCR_P	-	6 ohm per primary winding, carnhill_guide p.3	hãng	6
+T2_DCR_S	-	20 ohm per secondary winding, carnhill_guide p.3	hãng	20
+T2_K	-	GUESS: 0.5 mH leakage at the series primary; nobody prints it. Bound: the maker's -1 dB at 50 kHz	PLACEHOLDER	0.99962
+T1_SAT	-	jlm_10468: 1 % THD at +9 dBm (read as dBu) 20 Hz, rs 50, rl 5k assumed (loaded by a real 1073); its second point 0.5 % at +7 comes out at 0.4904 %; 10468, the part VTB9045 copies; dk fit --xfmr T1	PROXY	0.00340605

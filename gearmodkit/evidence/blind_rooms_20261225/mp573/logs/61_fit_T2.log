@@ -1,0 +1,8 @@
+timeout 110 python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py dk fit MP573/netlist/MP573_R1.net --map MP573/sync_map.tsv --xfmr T2 --spec 1% 31.4dBu 20Hz rs=50 --src lo1166_data
+# gmk 0.16.31 dk fit --xfmr T2 | netlist MP573/netlist/MP573_R1.net sha256 77c4a07e | map MP573/sync_map.tsv | T2 1:1.7, LM 0.3275 H per P winding, DCR 6/20 ohm
+# test circuit: 50 ohm -> P1 + P2 in series; S1 + S2 in series -> no load; level across the primary, set without the core
+fit  : 1% 31.4dBu 20Hz rs=50 -> 0.9986 % at T2_SAT = 0.183295
+row for sync_map.tsv:
+T2_SAT	-	lo1166_data: 1 % THD point at 31.4 dBu 20 Hz, rs 50 no load; dk fit --xfmr T2 --spec '1% 31.4dBu 20Hz rs=50'	UNVERIFIED	0.183295
+=> dk fit: T2_SAT = 0.183295 V.s gives 0.9986 % for 1 %
+rc=0

@@ -1,0 +1,5 @@
+$ python3 -I atk/src3.py new
+## patent page sent to another site (1, 'FAIL https://maker.example/threads/zx98.1 was not opened: it was sent on to https://parked.example/: to log that page, put this URL before the file. Not logged.')
+[]
+(1, 's)\nFAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nsources audit FAIL: 0 row(s), 7 problem(s)  NEXT: gmk.py sources plan --root p')
+rc=0

@@ -1,0 +1,21 @@
+mixer8 rc 0 mid-range hash b9fba0d9fc06e95f
+pots at ends, against an exact rebuild: worst |dy| 2.05e-15 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 1.29, fails 0 0
+mixer8nl rc 0 mid-range hash f26db6ff2a998df9
+pots at ends, against an exact rebuild: worst |dy| 1.77e-11 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 1.08, fails 0 394
+mixer16 rc 0 mid-range hash b1c597fc871fb5b9
+pots at ends, against an exact rebuild: worst |dy| 3.83e-15 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 1.14, fails 0 0
+mixer16nl rc 0 mid-range hash 833a449986696fe7
+pots at ends, against an exact rebuild: worst |dy| 2.74e-12 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 0.936, fails 0 391
+rheo9nl rc 0 mid-range hash 90be6ad07fda8cb4
+pots at ends, against an exact rebuild: worst |dy| 1.18e-09 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 0.502, fails 0 0
+laddernl32 rc 0 mid-range hash 429925ff1b2f7c93
+pots at ends, against an exact rebuild: worst |dy| 5.02e-13 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 1.52e-17, fails 0 0
+grid5M rc 0 mid-range hash 8ee867cf29dfaef0
+pots at ends, against an exact rebuild: worst |dy| 1.11e-15 worst |d op point| 0.00e+00 worst idle drift 0.00e+00
+InnerSteps off: 0 samples differ from Model or not finite; on: allocations 0, max |y| 0.648, fails 0 0

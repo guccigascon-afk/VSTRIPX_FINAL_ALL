@@ -1,0 +1,120 @@
+"""TDD hardening tests for A9-CORE-B8 (gmk/core.py)."""
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from gmk import cache as gmk_cache
+from gmk import core
+
+
+class TestRunCmdHardening(unittest.TestCase):
+    def test_run_cmd_catches_non_fnf_oserror(self):
+        with mock.patch("subprocess.run", side_effect=PermissionError("not executable")):
+            r = core.run_cmd(["/fake/bin"])
+        self.assertEqual(r.returncode, core.EXIT_TOOL_ERROR)
+        self.assertIn("FAIL cannot run tool:", r.stderr)
+
+        with mock.patch("subprocess.run", side_effect=PermissionError("not executable")):
+            rb = core.run_cmd(["/fake/bin"], text=False)
+        self.assertEqual(rb.returncode, core.EXIT_TOOL_ERROR)
+        self.assertIsInstance(rb.stderr, bytes)
+        self.assertIn(b"FAIL cannot run tool:", rb.stderr)
+
+        err = io.StringIO()
+        with mock.patch("subprocess.run", side_effect=PermissionError("not executable")), \
+             mock.patch.object(sys, "stderr", err):
+            with self.assertRaises(SystemExit) as cm:
+                core.run_cmd(["/fake/bin"], exit_on_error=True)
+        self.assertEqual(cm.exception.code, core.EXIT_TOOL_ERROR)
+        self.assertIn("FAIL cannot run tool:", err.getvalue())
+
+    def test_run_cmd_mem_handles_none_and_bytes_streams(self):
+        cp_none = subprocess.CompletedProcess(["ngspice"], 1, stdout=None, stderr=None)
+        with mock.patch("subprocess.run", return_value=cp_none):
+            r = core.run_cmd(["ngspice"], capture_output=False, mem=True)
+        self.assertEqual(r.returncode, 1)
+
+        cp_bytes = subprocess.CompletedProcess(["ngspice"], 1, stdout=b"", stderr=b"cannot allocate memory")
+        with mock.patch("subprocess.run", side_effect=[cp_bytes, OSError("no sh")]):
+            r2 = core.run_cmd(["ngspice"], text=False, mem=True)
+        self.assertEqual(r2.returncode, core.EXIT_TOOL_ERROR)
+        self.assertIsInstance(r2.stderr, bytes)
+        self.assertIn(b"ran out of memory", r2.stderr)
+
+
+class TestDspStampHardening(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_dsp_stamp_handles_unreadable_file_oserror(self):
+        src = self.root / "dsp.h"
+        src.write_text("// dsp\n", encoding="utf-8")
+        with mock.patch.object(core, "sha", side_effect=OSError("perm")):
+            files, errs = core.dsp_stamp(str(self.root), {"dsp_src": ["dsp.h"]})
+        self.assertEqual(files, {})
+        self.assertTrue(any("unreadable" in e for e in errs))
+
+    def test_dsp_stamp_line_handles_unreadable_ledger(self):
+        dec = self.root / "DECISIONS.md"
+        dec.write_text("# ledger\n", encoding="utf-8")
+        with mock.patch("builtins.open", side_effect=OSError("locked")):
+            line = core.dsp_stamp_line(str(self.root), str(dec))
+        self.assertTrue(line.startswith("# dsp stamp: none ("))
+        self.assertIn("cannot read", line)
+
+
+class TestBuildCppAndHeaderHelpersHardening(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_build_cpp_falls_back_on_cache_restore_oserror(self):
+        src = self.root / "main.cpp"
+        src.write_text("int main() { return 0; }\n", encoding="utf-8")
+        out = self.root / "main_bin"
+        hit_dir = self.root / "cache_hit"
+        hit_dir.mkdir()
+        (hit_dir / "bin").write_bytes(b"ELF")
+        (hit_dir / "log.txt").write_text("cached\n", encoding="utf-8")
+
+        fake_run = subprocess.CompletedProcess(["g++"], 0, stdout="compiled ok\n", stderr="")
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/g++"), \
+             mock.patch.object(gmk_cache, "enabled", return_value=True), \
+             mock.patch.object(gmk_cache, "tool_id", return_value="gcc-1"), \
+             mock.patch.object(gmk_cache, "cpp_build_key", return_value="k1"), \
+             mock.patch.object(gmk_cache, "get_dir", return_value=str(hit_dir)), \
+             mock.patch.object(gmk_cache, "put_dir"), \
+             mock.patch.object(core.shutil, "copyfile", side_effect=OSError("stale cache")), \
+             mock.patch.object(core, "run_cmd", return_value=fake_run) as m_run:
+            rc, log, _label = core.build_cpp(str(src), str(out))
+        self.assertEqual(rc, 0)
+        self.assertEqual(log, "compiled ok\n")
+        m_run.assert_called_once()
+
+    def test_header_helpers_handle_oserror_cleanly(self):
+        hdr = self.root / "gen.h"
+        hdr.write_text("// GENERATED by gmk 1.0 dk emit | test\n", encoding="utf-8")
+        with mock.patch("builtins.open", side_effect=OSError("denied")):
+            self.assertFalse(core.is_partitioned_header(str(hdr)))
+            self.assertFalse(core.is_generated_dk_header(str(hdr)))
+            self.assertIsNone(core.parse_dk_circuit_line(str(hdr)))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])

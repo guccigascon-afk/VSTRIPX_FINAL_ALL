@@ -1,0 +1,15 @@
+group	setting	panel_label	schematic_parts	r_ohms	c_farads	rc_ms_calc	meas_tau63_or_gr	status	source_anchor	note
+attack	atk_0.1ms	0.1 ms	R101,C_REL	820	4.7e-7	0.385	1.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:5	1 ms burst resolution floor; gr_ss=-16.940 dB
+attack	atk_0.3ms	0.3 ms	R102,C_REL	2700	4.7e-7	1.269	1.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:6	1 ms burst resolution floor; gr_ss=-16.827 dB
+attack	atk_1ms	1 ms	R_ATK,C_REL	8200	4.7e-7	3.854	1.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:7	modeled default R_ATK in SSL_GBUS_R4.net:102; gr_ss=-16.555 dB
+attack	atk_3ms	3 ms	R103,C_REL	27000	4.7e-7	12.690	4.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:8	feedback VCA speedup vs raw RC; gr_ss=-15.871 dB
+attack	atk_10ms	10 ms	R104,C_REL	82000	4.7e-7	38.540	-	DERIVED_NOT_MEASURED	gearmodkit/evidence/exam_ssl_gbus/project/sources/scope.tsv:2	Gyraf ssl.pdf SW3 position; not yet swept in timing_r4.txt
+attack	atk_30ms	30 ms	R105,C_REL	270000	4.7e-7	126.900	-	DERIVED_NOT_MEASURED	gearmodkit/evidence/exam_ssl_gbus/project/sources/scope.tsv:2	Gyraf ssl.pdf SW3 position; not yet swept in timing_r4.txt
+release	rel_0.1s	0.1 s	R_REL,C_REL	180000	4.7e-7	84.600	82.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:7	modeled default R_REL in SSL_GBUS_R4.net:104; buffered by U5B
+release	rel_0.3s	0.3 s	R111,C_REL	270000	4.7e-7	126.900	125.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:9	RC matches measured tau63 within 1.1%
+release	rel_0.6s	0.6 s	R112,C_REL	560000	4.7e-7	263.200	-	DERIVED_NOT_MEASURED	gearmodkit/evidence/exam_ssl_gbus/project/sources/scope.tsv:3	Gyraf ssl.pdf SW4 position; not yet swept in timing_r4.txt
+release	rel_1.2s	1.2 s	R113,C_REL	1200000	4.7e-7	564.000	564.50 ms	MEASURED_R4	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:10	RC matches measured tau63 within 0.1%
+release_auto	rel_auto	Auto	R114,C_REL,R115,C101	91000	4.7e-7	42.770	91.50 ms	MEASURED_R4_AUTO	gearmodkit/evidence/exam_ssl_gbus/project/evidence/timing_r4.txt:11	dual-RC 91k||0.47u + 750k||6.8u in SSL_GBUS_R4_AUTO.net; gr_ss=-16.629 dB
+ratio	ratio_2_1	2:1	R_RAT_FB||R_R2A	89100	0	0	-4.5 dB @0dBu / -10.5 dB @+12dBu	TARGET_R4	gearmodkit/evidence/exam_ssl_gbus/project/targets.tsv:7-8	Av=8.91, k=1.0, SSL slope ~0.50 above ~-9 dBu
+ratio	ratio_4_1	4:1	R_RAT_FB||R_R4A	269700	0	0	-9.0 dB @0dBu / -18.0 dB @+12dBu	TARGET_R4	gearmodkit/evidence/exam_ssl_gbus/project/targets.tsv:9-10	Av=27.0, k=3.0, SSL slope ~0.75 above ~-12 dBu
+ratio	ratio_10_1	10:1	R_RAT_FB	820000	0	0	-12.0 dB @0dBu / -22.8 dB @+12dBu	TARGET_R4	gearmodkit/evidence/exam_ssl_gbus/project/targets.tsv:11-12	Av=82.0, k=9.0, SSL slope ~0.90

@@ -1,0 +1,11 @@
+# cmd: python3 -I ../../../../../home/claude/vstripx_final_all/gearmodkit/kit/tools/gmk.py os-pick netlist/VDL_JFETDI_R1.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --set SW1=LO,P1=0.5 --levels -6,6 --save evidence/os_pick_20261216.txt
+# gmk 0.16.27 os-pick | netlist netlist/VDL_JFETDI_R1.net sha256 882efd0c
+os-pick netlist/VDL_JFETDI_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu (peak of a sine of that level), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW1=LO,P1=0.5 ; SW1=LO,P1=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR    18.4 dB @   1920 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 5.66 % | over
+  4x: worst NMR     0.7 dB @    704 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 11.46 % | over
+  8x: worst NMR   -13.9 dB @   1728 Hz (solo high note 3.1 kHz @ 6 dBu) | CPU 19.10 % | PASS
+auto-linearize at 8x, levels [-6.0, 6.0] dBu (the last one = +6 dBFS or the top of --levels), 2 nonlinear part(s):
+  kept nonlinear (heard)    : J1 +35.4 dB, Q1 +19.8 dB
+  constant, nobody hears it : -
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)

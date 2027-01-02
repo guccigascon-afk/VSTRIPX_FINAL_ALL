@@ -1,0 +1,22 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py coverage
+HEAD ef2d472 dirty:  M gearmodkit/kit/stages/S0_init.md  M gearmodkit/kit/tools/gmk/gate/commands.py  M gearmodkit/kit/tools/gmk/sources.py  M gearmodkit/kit/tools/gmk/stage.py ?? gearmodkit/kit/tests/test_friction_gates.py 
+coverage: S0 passed with an empty search log and failed as soon as one page was logged
+  PASS  absent log: S0 and S1 PASS, both name the 7 classes still missing
+  PASS  absent log: `check` says the same words and does not stop on them
+  PASS  NEG --release, absent log: FAIL
+  PASS  empty log: S0 and S1 PASS, both name the 7 classes still missing
+  PASS  empty log: `check` says the same words and does not stop on them
+  PASS  NEG --release, empty log: FAIL
+  PASS  started log: S0 and S1 PASS, both name the 6 classes still missing
+  PASS  started log: `check` says the same words and does not stop on them
+  PASS  NEG --release, started log: FAIL
+  PASS  complete log: S0 and S1 PASS, nothing to name
+  PASS  complete log: `check` says the same words and does not stop on them
+  PASS  NEG --release, complete log: PASS
+  PASS  empty and started: the same sentence
+  PASS  NEG evidence with a wrong sha: S0 FAILs at once
+  PASS  NEG evidence with a wrong sha: S1 FAILs at once
+  PASS  NEG ... and `check`
+  PASS  NEG a log nobody can read: S0 FAILs
+=> PASS (0 failed)
+rc=0

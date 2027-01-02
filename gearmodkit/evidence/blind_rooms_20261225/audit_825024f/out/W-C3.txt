@@ -1,0 +1,9 @@
+$ sources fetch patent B/patent/US9zz 
+rc 2 MOVED B/patent/US9zz: sent on to B/other
+NOT logged. If that is the page you want: `gmk.py sources fetch patent B/other --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+
+Traceback (most recent call last):
+  File "/home/claude/scratchV/t/audit_row_f_n.py", line 7, in <module>
+    g('sources','fetch','patent',u); print(open(P+'/sources/ev/S001.txt').read()[:420].replace(B,'B')); g('sources','audit')
+                                           ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/scratchV/fix_t/p/sources/ev/S001.txt'

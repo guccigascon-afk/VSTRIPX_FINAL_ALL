@@ -1,0 +1,108 @@
+ref,value,note
+R_IN_BLEED,47k,Gyraf ssl.pdf p.1 input bleed
+C_IN,22u,Gyraf ssl.pdf p.1 input coupling 22u/35V
+R_IN1,22k,Gyraf ssl.pdf p.1 input receiver
+R_FB1,22k,Gyraf ssl.pdf p.1 input receiver feedback
+C_HF1,33p,Gyraf ssl.pdf p.1 input HF rolloff
+R_IN_GND,22k,Gyraf ssl.pdf p.1 input non-inv bias
+C_HF2,33p,Gyraf ssl.pdf p.1 input HF shunt
+U1,NE5534,Gyraf ssl.pdf p.1 input op-amp
+C_AC1,22u,Gyraf ssl.pdf p.1 VCA coupling 22u/35V
+R_VCA_IN,15k,SSL 4000 G-Bus DBX202C unity input resistor
+U_VCA,DBX202C,Gyraf ssl.pdf p.1 main VCA DBX202
+R_IV,15k,Gyraf ssl.pdf p.1 VCA I-to-V feedback
+C_IV,100p,Gyraf ssl.pdf p.1 VCA I-to-V compensation
+R_IV_GND,470,Gyraf ssl.pdf p.1 NE5532A non-inv bias
+R_INV1,10k,Gyraf ssl.pdf p.1 output inverter
+R_INV2,10k,Gyraf ssl.pdf p.1 output inverter feedback
+C_INV,100p,Gyraf ssl.pdf p.1 output inverter comp
+R_INV_GND,10k,Gyraf ssl.pdf p.1 NE5532B non-inv bias
+U2,NE5532,Gyraf ssl.pdf p.1 output I-to-V and balanced driver
+R_OUT,100,Gyraf ssl.pdf p.1 output build-out
+C_OUT,100u,Gyraf ssl.pdf p.1 output coupling 100u/25V
+R_OUT_GND,47k,Gyraf ssl.pdf p.1 output bleed
+R_SC1,10k,Blackmer FWR input
+D1,1N4148,Gyraf ssl.pdf p.1 sidechain rectifier diode
+D2,1N4148,Gyraf ssl.pdf p.1 sidechain rectifier diode
+R_SC2,10k,Blackmer FWR feedback
+R_SC3,10k,Blackmer FWR summer
+R_SC4,5k,Blackmer FWR summer 2x branch
+R_SC5,10k,Blackmer FWR output feedback
+R_LOG,10k,Blackmer RMS log converter input
+Q1,2N3904,Discrete 3-BJT Blackmer RMS log transistor
+R_MIN,10MEG,Blackmer RMS floor bias (10MEG avoids 1G bounce)
+R_L1,10k,Blackmer RMS 2x log amp input
+R_L2,20k,Blackmer RMS 2x log amp feedback
+U3,TL074,Gyraf ssl.pdf p.1 quad sidechain op-amp (OPAMP4 DIP-14)
+Q2,2N3904,Discrete 3-BJT Blackmer RMS antilog transistor
+Q3,2N3904,Discrete 3-BJT Blackmer RMS feedback diode-connected transistor
+C_T,0.47u,Gyraf ssl.pdf p.1 tantalum timing capacitor (u47)
+R_BUF1,10k,2.048x buffer divider
+R_BUF2,10.48k,2.048x buffer feedback (6.1 mV/dB)
+R_THR_TOP,2.1MEG,Threshold divider from +12V: puts the top of RV1 at the +20 dBu detector voltage (R3 detector is logarithmic; Gyraf 47K to +12V is for the linear detector)
+R_THR_BOT,221k,Threshold divider to 0V: puts the bottom of RV1 at the -20 dBu detector voltage (R3)
+RV1,50k,Gyraf ssl.pdf p.1/p.2 Threshold pot 50K LIN (-20 to +20 dB)
+R_RAT_M,10k,Ratio diff-amp inverting input
+R_RAT_FB,820k,Ratio 10:1 feedback (R3 feedback loop Av=82.0)
+R_R4A,402k,"Ratio 4:1 parallel feedback (820k||402k=269.7k, Av=27.0)"
+SW_R4A,SPDT,Ratio 4:1 switch deck A
+R_R2A,100k,"Ratio 2:1 parallel feedback (820k||100k=89.1k, Av=8.91)"
+SW_R2A,SPDT,Ratio 2:1 switch deck A
+R_RAT_P,10k,Ratio diff-amp non-inv input
+R_RAT_G,820k,Ratio 10:1 non-inv shunt (R3 feedback loop)
+R_R4B,402k,Ratio 4:1 parallel shunt (R3 feedback loop)
+SW_R4B,SPDT,Ratio 4:1 switch deck B
+R_R2B,100k,Ratio 2:1 parallel shunt (R3 feedback loop)
+SW_R2B,SPDT,Ratio 2:1 switch deck B
+U4,TL072,Gyraf ssl.pdf p.1 CV buffer and summing dual op-amp
+D3,1N4148,Gyraf ssl.pdf p.1 node C threshold clamp diode
+R_ATK,8.2k,Gyraf ssl.pdf p.1 SW3 Attack 1ms position
+C_REL,0.47u,Gyraf ssl.pdf p.1 SW4 Release tantalum capacitor (u47)
+R_REL,180k,Gyraf ssl.pdf p.1 SW4 Release 0.1s position
+R_CV_IN,100k,"Gyraf ssl.pdf p.1 envelope into the CV TO VCA'S summer (drawn 120K*, note: Use 100K for DBX2150 VCA; 100K here, 1:1 with the envelope)"
+RV2,50k,Gyraf ssl.pdf p.1/p.2 Makeup pot 50K LIN (0 to +20 dB)
+R_MK_SUM,1.2MEG,"Makeup into the CV TO VCA'S summer: +12V x 100k/1.2M = 1.0 V = 20 dB, the panel legend (Gyraf 620K gives 38.7 dB at -50 mV/dB)"
+R_CV_FB,100k,Gyraf ssl.pdf p.1 CV TO VCA'S summer feedback 100K
+C_CV_FB,100p,Gyraf ssl.pdf p.1 CV TO VCA'S summer feedback 100P
+R_CV_OUT,100,Gyraf ssl.pdf p.1 CV TO VCA'S output 100R
+R_SCV_IN,100k,Gyraf ssl.pdf p.1 envelope into the CV TO SC.CTRL summer 100K
+R_SCV_FB,100k,CV TO SC.CTRL summer feedback (Gyraf 56K; equal to R_SCV_IN so both VCAs track in R3)
+C_SCV_FB,100p,Gyraf ssl.pdf p.1 CV TO SC.CTRL summer feedback 100P
+R_SCV_OUT,100,Gyraf ssl.pdf p.1 CV TO SC.CTRL output 100R
+C_SCV_LP,100n,Gyraf ssl.pdf p.1 CV TO SC.CTRL 100n low-pass filter capacitor
+U7,TL072,Gyraf ssl.pdf p.1 dual CV summer (pins 5-7 CV TO VCA'S; pins 1-3 CV TO SC.CTRL)
+R101,820,Gyraf ssl.pdf p.1 SW3 Attack 0.1ms (820R)
+R102,2.7k,Gyraf ssl.pdf p.1 SW3 Attack 0.3ms (2K7)
+R103,27k,Gyraf ssl.pdf p.1 SW3 Attack 3ms (27K)
+R104,82k,Gyraf ssl.pdf p.1 SW3 Attack 10ms (82K)
+R105,270k,Gyraf ssl.pdf p.1 SW3 Attack 30ms (270K)
+R111,270k,Gyraf ssl.pdf p.1 SW4 Release 0.3s (270K + u47)
+R112,560k,Gyraf ssl.pdf p.1 SW4 Release 0.6s (560K + u47)
+R113,1.2MEG,Gyraf ssl.pdf p.1 SW4 Release 1.2s (1M2 + u47)
+R114,91k,Gyraf ssl.pdf p.1 SW4 Release Auto fast resistor (91K + u47)
+R115,750k,Gyraf ssl.pdf p.1 SW4 Release Auto slow resistor (750K + 6u8)
+C101,6.8u,Gyraf ssl.pdf p.1 SW4 Release Auto slow tantalum cap (6u8)
+R121,510k,Gyraf ssl.pdf p.1 SW1 Ratio 2:1 Gyraf feedback resistor (510K)
+R122,270k,Gyraf ssl.pdf p.1 SW1 Ratio 4:1 Gyraf feedback resistor (270K)
+R123,68k,Gyraf ssl.pdf p.1 SW1 Ratio 10:1 Gyraf bias resistor (68K)
+R124,620k,Gyraf ssl.pdf p.1 SW1 Ratio bias to +12V (620K)
+R125,1.2MEG,Gyraf ssl.pdf p.1 SW1 Ratio 2:1 threshold comp to -12V (1M2)
+R126,1.8MEG,Gyraf ssl.pdf p.1 SW1 Ratio 4:1 threshold comp to -12V (1M8)
+R127,3.9MEG,Gyraf ssl.pdf p.1 SW1 Ratio 10:1 threshold comp to -12V (3M9)
+U101,7815,Gyraf ssl.pdf p.1 +15V audio regulator
+U102,7915,Gyraf ssl.pdf p.1 -15V audio regulator
+U103,78L12,Gyraf ssl.pdf p.1 +12V sidechain regulator
+U104,79L12,Gyraf ssl.pdf p.1 -12V sidechain regulator
+BR1,B350C1000,Gyraf ssl.pdf p.1 power supply bridge rectifier
+M1,1mA,Gyraf ssl.pdf p.1 gain reduction meter (100uA/dB)
+SW2,DPDT,Gyraf ssl.pdf p.1/p.2 Bypass switch (handled by VDLComp runtime)
+SW5,SPST,Gyraf ssl.pdf p.1 Mains power switch
+C_SC_LP,1n,Sidechain FWR HF smoothing cap (15.9kHz pole matching Gyraf 100K||100P)
+C_CV_LP,100n,Gyraf ssl.pdf p.1 CV TO VCA 100n low-pass filter capacitor
+R_SC_VCA_IN,15k,Sidechain feedback VCA unity input resistor (R3)
+U_SC_VCA,DBX202C,"Gyraf ssl.pdf p.1 sidechain feedback VCA (ECP=EC_SC, R3)"
+R_SC_IV,15k,Sidechain VCA I-to-V feedback (R3)
+C_SC_IV,100p,Sidechain VCA I-to-V compensation (R3)
+R_SC_IV_GND,470,U6 TL071 non-inv bias (R3)
+U6,TL071,Sidechain feedback VCA I-to-V op-amp (R3)
+U5,TL072,"Sidechain buffers: U5A V_THR follower, U5B CV_ENV release follower (R3)"

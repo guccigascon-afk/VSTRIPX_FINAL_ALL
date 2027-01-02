@@ -13,6 +13,10 @@ mỗi mục là `header[+sync_map][@BOARD]` (thiếu `@BOARD` thì dùng `board:
 - map: sync_map.tsv
 - lib: spice/models.lib
 - sources: sources/manifest.tsv
+- schematic: <chỉ ghi id của bản vẽ đã đọc dây (`sources add … --drawing`), cách nhau dấu phẩy; không mở được bản vẽ: NONE + lý do>
+- family: <mạch gốc và các máy cùng mạch, cách nhau dấu phẩy; thiết kế riêng: NONE + lý do>
+- bom_args: <sources/BOM.csv: trị số chép từ bản vẽ; thêm `--allow "S9:SPST=Toggle SPST 3A"`, `--ignore-file` khi cần>
+- op_args: <tp.tsv --models spice/models.lib --map sync_map.tsv; hãng không in điện áp: NONE + lý do>
 - dsp: <dsp/source/net_consts.h> <dsp/source/gear_dk.h>
 - dsp_src: <dsp/source/*>
 

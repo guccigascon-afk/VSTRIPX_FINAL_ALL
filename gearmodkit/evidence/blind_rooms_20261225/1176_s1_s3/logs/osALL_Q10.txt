@@ -1,0 +1,11 @@
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30,-19 --os-list 8 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9,Q10 --save ../logs/osALL_Q10.txt
+# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9,Q10 (Oracle: full circuit)
+  8x: worst NMR     2.4 dB @   8932 Hz (bass note 41 Hz + snare @ -19 dBu) | lin +0.04 dB/+0.2 deg, alias +0.4 dB | +6 dBFS stable | CPU 58.82 % | over
+highest input level that still passes, per OS (bisection; the levels tested below it pass too):
+  8x: up to -0.7 dBFS (-19.69 dBu), over at -0 dBFS
+  to ship with such a limit: give that level as the top of --dbfs/--levels, build with the --os it then prints, and write the limit in the Gap list of DECISIONS.md
+   --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9,Q10 is measured here against the full circuit: run again without it; if that passes, the linearised part is what is heard (do not ship it)
+=> os-pick: no tested OS reaches the limit (closest: --os 8, +2.4 dB); raise the OS, drop --linearize or fix the circuit model (do not ship above the limit)
+# took 656 s

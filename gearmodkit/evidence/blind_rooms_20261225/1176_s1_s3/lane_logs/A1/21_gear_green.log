@@ -1,0 +1,9 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py gear
+HEAD 1487fd0 dirty:  M gearmodkit/kit/stages/S0_init.md  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/gate/commands.py 
+gear: 1176: `init --name UA1176LN` made every search ask for "UA1176LN", a string no page holds
+  PASS  init --gear: the ledger title and the plan name the gear
+  PASS  without --gear the plugin name is searched, as before
+  PASS  NEG the ledger exists: --gear changes nothing and says so
+  PASS  NEG --gear without a name: refused, no traceback, no folder
+=> PASS (0 failed)
+rc=0

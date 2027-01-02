@@ -1,0 +1,11 @@
+# gmk 0.16.31 anchor | netlist P.net sha256 9a442610 | targets tP.tsv sha256 e18ed09d
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+# cmd: gmk.py anchor netlist/P.net --targets tP.tsv --root . --models audio_std.lib --map sync_map.tsv --in IN --out OUT
+=== FIT: 0 row(s) ===
+=== HOLDOUT (never used for fit): 3 row(s) ===
+FAIL A    out_dbu     @-20dBu  meas=-4.748 target=0 (-4.748 dB, tol ±1 dB) [service_manual:ds] x
+PASS B    out_dbu     @-20dBu  meas=7.105e-15 target=0 (+0.000 dB, tol ±1 dB) [service_manual:ds] x
+FAIL C    fr_db                meas=-4.747 target=0 (-4.747 dB, tol ±1 dB) [service_manual:ds] x
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> FAIL (2) (fit=0, holdout=3, fails=2)
+rc=1

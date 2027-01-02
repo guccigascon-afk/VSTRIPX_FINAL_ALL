@@ -1,0 +1,20 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW20A=HI\,SW20B=HI\,R1=0.5\,R23=0.3\,R55=0.5\,R56=0.5 --vfs-in 0.123 --vfs-out 20 --levels -30\,-19
+os-pick: Oracle (full circuit, 16x oversampled) over 6 signals x 2 knob position(s): the slow first step, 1-10 min, nothing prints until it ends
+WARN os-pick: high-gain stage detected (peak gain +44.6 dB > +20 dB with --vfs-in 0.123); verify preamp input calibration (--vfs-in / --levels).
+os-pick: building and measuring the product at 2x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py os-pick netlist/UA1176LN_R3.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 --vfs-in 0.123 --vfs-out 20 --levels -30,-19
+# gmk 0.16.31 os-pick | netlist netlist/UA1176LN_R3.net sha256 c8fc8f5e
+os-pick netlist/UA1176LN_R3.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize - (Oracle: full circuit)
+  2x: worst NMR     0.8 dB @   2945 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | lin +0.03 dB/-0.7 deg, alias -5.7 dB | +6 dBFS stable | CPU 164.32 % | over
+os-pick: building and measuring the product at 4x (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  4x: worst NMR    -5.1 dB @   2713 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 284.21 % | PASS
+auto-linearize at 4x, levels [-30.0, -19.0, np.float64(-12.97)] dBu (the last one = +6 dBFS or the top of --levels), 14 nonlinear part(s):
+  kept nonlinear (heard)    : CR2 +17.6 dB, CR3 +21.5 dB, Q1 +22.7 dB, Q10 -6.6 dB, Q4 +26.9 dB, Q6 +27.8 dB, Q7 -0.5 dB
+  constant, nobody hears it : CR1, Q14, Q2, Q3, Q5, Q8, Q9
+os-pick: building and measuring the product at 4x with the lighter circuit (CR1,Q14,Q2,Q3,Q5,Q8,Q9) (needs ~2 bridge build(s) + C++ compile, up to a few min)
+  4x lighter: worst NMR    -7.1 dB @   2840 Hz (cymbal noise 5-16 kHz @ -19 dBu, SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1) | +6 dBFS stable | CPU 59.62 % | PASS
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0.5,R23=0.3,R55=0.5,R56=0.5 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 (Oracle: full circuit)
+=> os-pick: use --os 4 --linearize CR1,Q14,Q2,Q3,Q5,Q8,Q9 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)
+(saved evidence/os_pick_UA1176LN_R3_IN_OUT_R1-0.5-R23-0.3-R55-0.5-R56-0.5-SW20A-HI-SW20B-HI-SW9-HI_4ea9ac0f.txt)
+rc=0

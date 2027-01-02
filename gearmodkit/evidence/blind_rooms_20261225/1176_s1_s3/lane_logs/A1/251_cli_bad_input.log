@@ -1,0 +1,4 @@
+$ timeout 200 python3 -I gearmodkit/kit/tests/test_cli_bad_input.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+PASS test_cli_bad_input: 72 cases (one FAIL line, rc != 0, no traceback, no hang)
+rc=0

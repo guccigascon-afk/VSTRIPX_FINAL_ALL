@@ -1,0 +1,3 @@
+../gmk sources add ss_forum83 sources/ev/S002.txt --page 1 --note Sound Skulptor forum topic 83 'Testing your TS500' (JPK, maker): 17 AC readings --root .
+added ss_forum83 (file, sha=e0887cad) -> ./sources/manifest.tsv
+rc=0

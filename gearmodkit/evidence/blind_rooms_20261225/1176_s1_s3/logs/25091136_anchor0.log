@@ -1,0 +1,19 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor ../UA1176LN/netlist/UA1176LN_R1.net --targets ../UA1176LN/targets.tsv --root ../UA1176LN
+# gmk 0.16.31 anchor | netlist UA1176LN_R1.net sha256 6f7082dd | targets targets.tsv sha256 e7850c1f
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/UA1176LN_R1.net --targets targets.tsv --root .
+FAIL ua_manual_2002: file sources/ua1176ln_2002.pdf missing
+FAIL mnats_revd_volts: file sources/mnats_revD_volts.pdf missing
+FAIL mnats_revd_bom: file sources/mnats_revD_v22.pdf missing
+FAIL urei_r10743: file sources/urei_R10743A.png missing
+FAIL urei_manual_sn7652: file sources/urei1176ln_sn7652.pdf missing
+FAIL ua_manual_2009: file sources/ua1176ln_2009.pdf missing
+FAIL ds_onsemi_2n5457: file sources/ds_2n5457.pdf missing
+FAIL ds_onsemi_pn100a: file sources/ds_pn100a.pdf missing
+FAIL ds_fairchild_2n3391a: file sources/ds_2n3391.pdf missing
+FAIL ds_ti_2n3707: file sources/ds_2n3707.pdf missing
+FAIL ds_rca_2n3053: file sources/ds_2n3053_rca.pdf missing
+FAIL ds_fairchild_fdh333: file sources/ds_fdh333.pdf missing
+FAIL ds_mmbd1501: file sources/ds_mmbd1501.pdf missing
+=> FAIL
+rc=1

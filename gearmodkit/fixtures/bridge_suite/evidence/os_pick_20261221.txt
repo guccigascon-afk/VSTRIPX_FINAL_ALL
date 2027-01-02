@@ -1,0 +1,6 @@
+# cmd: python3 -I ../../kit/tools/gmk.py os-pick ce_bjt.net --models models.lib --map sync_map.tsv --in IN --out OUT --gnd 0V --os-list 2 --levels -20 --vfs-in 1 --vfs-out 1 --no-auto
+# gmk 0.16.31 os-pick | netlist ce_bjt.net sha256 7ebea138
+os-pick ce_bjt.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-19.2] dBFS ([-20.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -34.0 dB @  12869 Hz (cymbal noise 5-16 kHz @ -20 dBu) | +6 dBFS stable | CPU 4.63 % | PASS
+=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)

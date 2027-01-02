@@ -1,6 +1,0 @@
-# source: https://www.freepatentsonline.com/result.html?sort=relevance&srch=top&query_txt=%22MP573%22&submit=&patents_us=on&patents_other=on
-# class: patent  fetched: 2026-12-10  plan: P8E5B
-# capture: tool=kit-fetch status=BLOCKED attempts=direct:403:0B browser-ua:403:0B wayback:404:0B body_sha=0a27b09f5d9b438726f5798f50add16b831c0d258d0e0a769d9683889fd7b685
-# ---
-URL https://www.freepatentsonline.com/result.html?sort=relevance&srch=top&query_txt=%22MP573%22&submit=&patents_us=on&patents_other=on
-all attempts failed: direct:403:0B browser-ua:403:0B wayback:404:0B

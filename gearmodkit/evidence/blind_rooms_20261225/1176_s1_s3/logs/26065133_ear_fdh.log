@@ -1,0 +1,25 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py ear results/swap_UA1176LN_R5.csv results/swap_swap_fdh.csv
+# gmk 0.16.31 ear | A results/swap_UA1176LN_R5.csv | B results/swap_swap_fdh.csv
+ -24.0 dBu gain +33.050 / +33.895 dB  SỬA
+ -24.0 dBu H2    -81.6 /   -81.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+ -24.0 dBu H3    -80.8 /   -48.1 dBc  (bỏ qua < -67.0)  SỬA
+ -24.0 dBu H4   -103.7 /   -97.3 dBc  (bỏ qua < -72.0)  BỎ QUA
+ -24.0 dBu H5    -83.8 /   -91.4 dBc  (bỏ qua < -75.9)  BỎ QUA
+ -24.0 dBu H6   -108.0 /  -103.8 dBc  (bỏ qua < -79.1)  BỎ QUA
+ -24.0 dBu H7    -87.4 /   -74.3 dBc  (bỏ qua < -81.8)  SỬA
+ -15.0 dBu gain +29.828 / +29.714 dB  GHI (xem os-pick)
+ -15.0 dBu H2    -58.9 /   -57.0 dBc  (bỏ qua < -60.0)  GHI (xem os-pick)
+ -15.0 dBu H3    -65.7 /   -63.1 dBc  (bỏ qua < -67.0)  GHI (xem os-pick)
+ -15.0 dBu H4    -68.6 /   -66.6 dBc  (bỏ qua < -72.0)  GHI (xem os-pick)
+ -15.0 dBu H5    -71.0 /   -68.8 dBc  (bỏ qua < -75.9)  GHI (xem os-pick)
+ -15.0 dBu H6    -73.0 /   -71.4 dBc  (bỏ qua < -79.1)  GHI (xem os-pick)
+ -15.0 dBu H7    -74.7 /   -73.0 dBc  (bỏ qua < -81.8)  GHI (xem os-pick)
+  -8.0 dBu gain +23.254 / +23.170 dB  BỎ QUA
+  -8.0 dBu H2    -51.7 /   -51.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+  -8.0 dBu H3    -58.8 /   -58.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+  -8.0 dBu H4    -61.9 /   -62.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+  -8.0 dBu H5    -64.3 /   -64.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+  -8.0 dBu H6    -66.4 /   -66.8 dBc  (bỏ qua < -79.1)  BỎ QUA
+  -8.0 dBu H7    -68.1 /   -68.2 dBc  (bỏ qua < -81.8)  BỎ QUA
+=> SỬA
+rc=0

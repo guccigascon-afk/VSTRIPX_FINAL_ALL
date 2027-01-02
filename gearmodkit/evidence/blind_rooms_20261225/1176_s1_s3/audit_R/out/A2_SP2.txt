@@ -1,0 +1,97 @@
+-----
+Input=1kHz-0.4VAC, SPEED on 30
+TP1 = 1.4 VAC
+Now set the generator to 10 kHz
+TP2 = 3.0 VAC
+   => ('TP1', 1.4, 1000.0, -5.740312676812017, 'TP1 = 1.4 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, SPEED on 30')
+   lost 1
+-----
+Input=1kHz-0.4VAC, SPEED on 30
+TP1 = 1.4 VAC
+SPEED on 7.5, BIAS off
+TP2 = 3.0 VAC
+   => ('TP1', 1.4, 1000.0, -5.740312676812017, 'TP1 = 1.4 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, SPEED on 30')
+   => ('TP2', 3.0, 1000.0, -5.740312676812017, 'TP2 = 3 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, SPEED on 30; SPEED on 7.5, BIAS off')
+   lost 0
+-----
+Input = 1kHz 1VAC p-p
+TP1 = 1.4 VAC
+   lost 1
+-----
+Input signal 1 kHz, 0.4 VAC
+TP1 = 1.4 VAC at 10 kHz
+   lost 1
+-----
+Input signal 1 kHz, 0.4 VAC
+TP1 = 1400 mVAC
+TP3-5 = 2 VAC
+TP 7 = 2,5 VAC
+TP8 = 1,234 VDC
+TP9 = 1.5 VRMS
+   => ('TP1', 1.4, 1000.0, -5.740312676812017, 'TP1 = 1.4 VAC for 0.4 VAC in: Input signal 1 kHz, 0.4 VAC')
+   lost 4
+-----
+Input signal 1 kHz, 0.4 VAC
+
+With no signal
+TP1 = 0.01 VAC
+   lost 1
+-----
+Generator off. Input shorted, 1 kHz filter in, 0 dBu ref
+TP1 = 1.4 VAC
+   lost 1
+-----
+Test Point  Voltage
+A   -15 VDC
+B   +48 VDC
+R1   3 VDC
+AC   120 VAC
+TP1  5 V DC
+CT  0 VDC
+   => ('A', -15.0, None, None, 'A -15 VDC')
+   => ('B', 48.0, None, None, 'B 48 VDC')
+   lost 1
+-----
+| Conditions | Output voltage (VAC) |
+| input 1 kHz, 0.4 VAC, pot 10 | 9.2V |
+| pot 5 | 4.6V |
+| pot 0, input 1kHz 0.1VAC | 1V |
+   lost 3
+-----
+| Conditions | Output voltage (VAC) | Gain |
+| input 1 kHz, 0.4 VAC | 9.2V | 27 dB |
+| level 1 VAC | 4.6V | 1 |
+   lost 2
+-----
+THD: 0.05% at 1 kHz, +4 dBu, output impedance 50 ohm
+   => ('thd', 0.05, 'THD: 0.05% at 1 kHz, +4 dBu, output impedance 50 ohm', 'thd_max_pct', 1000.0, '-', 0.05, '-')
+-----
+THD: 0.05% at +20 dBu output, input at +4 dBu
+   => ('thd', 0.05, 'THD: 0.05% at +20 dBu output, input at +4 dBu', 'thd_max_pct', 1000.0, '20@', 0.05, '-')
+-----
+Distortion: 0.3% at 1 kHz, 30 dB gain, output +10 dBm
+  Output of +18 dBm with no greater than 0.3% T.H.D.
+   => ('thd', 0.3, 'Distortion: 0.3% at 1 kHz, 30 dB gain, output +10 dBm', 'thd_max_pct', 1000.0, '10@', 0.3, '-')
+   => ('out', 18.0, 'Distortion: Output of +18 dBm with no greater than 0.3% T.H.D.', 'thd_max_pct', 1000.0, '18@', 0.3, '-')
+-----
+THD: 0.1% at +10 dBV output
+   => ('thd', 0.1, 'THD: 0.1% at +10 dBV output', 'thd_max_pct', 1000.0, '12.2@', 0.1, '-')
+-----
+THD: 0.1% at 1.2 V output
+   => ('thd', 0.1, 'THD: 0.1% at 1.2 V output', 'thd_max_pct', 1000.0, '-', 0.1, '-')
+-----
+THD: 0.1% at -10 dBu out, 1% at +20 dBu in
+   => ('thd', 0.1, 'THD: 0.1% at -10 dBu out', 'thd_max_pct', 1000.0, '-10@', 0.1, '-')
+   => ('thd', 1.0, 'THD: 1% at +20 dBu in', 'thd_max_pct', 1000.0, '20', 1.0, '-')
+-----
+THD: 0.1% 10 dB below maximum output of +24 dBu
+-----
+THD: 0.1% at 3 dB below +24 dBu output
+-----
+Output: Maximum output is +26dBu, noise -90 dBu out 0.1% THD
+   => ('out', 26.0, 'Output: Maximum output is +26dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)', 'thd_max_pct', 1000.0, '26@', 1, '-')
+-----
+Maximum output level: -10 dBu to +4 dBu switchable
+-----
+Maximum output level: +24 dBu, 1 dB below clip +25 dBu
+   => ('out', 24.0, 'Maximum output level: +24 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)', 'thd_max_pct', 1000.0, '24@', 1, '-')

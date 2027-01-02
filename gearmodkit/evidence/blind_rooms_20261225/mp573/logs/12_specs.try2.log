@@ -1,0 +1,11 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py anchor specs --root MP573
+# 8 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	-	1	-	ss_mp573_page	service_manual	Maximum output level before clip: f=1kHz +27dBu (1 % read as the start of clipping)
+M2	out_dbu	holdout	f=1000	-0	0	res=1	ss_mp573_page	service_manual	Minimum gain: 0dB
+M3	out_dbu	holdout	f=1000	-70	0	res=1	ss_mp573_page	service_manual	Maximum gain: +70dB (+76dB in 300 Ohms)
+M4	fr_db	holdout	f=10;ref_f=1000	-	0	1	ss_mp573_page	service_manual	Frequency response: Gain=+40dB <br>Zin=150Ω<br>Deviation < 1dB 10Hz-50kHz
+M5	fr_db	holdout	f=50000;ref_f=1000	-	0	1	ss_mp573_page	service_manual	Frequency response: Gain=+40dB <br>Zin=150Ω<br>Deviation < 1dB 10Hz-50kHz
+M6	thd_max_pct	holdout	f=1000	-	0.008	-	ss_mp573_page	service_manual	THD: f=1kHz<br>Gain=+40dB < 0.008%
+M7	out_dbu	holdout	f=1000	-48	0	res=1	ss_mp573_page	service_manual	DI gain range: -22dB to +48dB
+M8	thd_max_pct	holdout	f=1000	15	1	-	ss_mp573_page	service_manual	DI max input level: +15dBu (1 % read as the start of clipping)
+rc=0

@@ -1,0 +1,15 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py audit-4b netlist/UA1176LN_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI\,SW4A=HI\,SW4B=HI\,SW8A=HI\,SW8B=HI\,SW12A=HI\,SW12B=HI\,SW20A=HI\,SW20B=HI\,R1=1\,R23=1\,R55=0\,R56=1 --dsp dsp --params pot_R1=1\,pot_R23=1\,pot_R55=0\,pot_R56=1\,config=4 --linearize '' --vfs-in 0.123 --vfs-out 20 --levels -19 --f 5000\,11000
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/gmk.py audit-4b netlist/UA1176LN_R4.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=0,R56=1 --dsp dsp --params pot_R1=1,pot_R23=1,pot_R55=0,pot_R56=1,config=4 --linearize '' --vfs-in 0.123 --vfs-out 20 --levels -19 --f 5000,11000
+# netlist netlist/UA1176LN_R4.net sha256 1c722ce2
+# dsp sha256 dsp/source/Block.h=cab34f52 dsp/source/CompModel.h=f40930ee dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=444aee3f dsp/source/PluginProcessor.cpp=89a36137 dsp/source/PluginProcessor.h=3879a463 dsp/source/Transport.h=efdfe119 dsp/source/gmk_dk_runtime.h=7e703619 dsp/source/ua1176_dk.h=84829b01 spice/models.lib=f38ea727
+audit-4b: 2 runs, 1 level(s) each
+--- config MAIN, 5000 Hz: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=0,R56=1
+
+FAIL MAIN 5000 Hz: FAIL audit-4b: POT R1A, R1B not in --set; state each position (the one the product is rendered with), e.g. --set R1A=1
+--- config MAIN, 11000 Hz: --set SW9=HI,SW4A=HI,SW4B=HI,SW8A=HI,SW8B=HI,SW12A=HI,SW12B=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=0,R56=1
+
+FAIL MAIN 11000 Hz: FAIL audit-4b: POT R1A, R1B not in --set; state each position (the one the product is rendered with), e.g. --set R1A=1
+# took 2 s
+WARN configs: not in this evidence: R4, R8, R12, R20, OFF
+FAIL audit-4b: MAIN 5000 Hz; MAIN 11000 Hz
+rc=1

@@ -1,0 +1,286 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:26:57Z HEAD 0320b46 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py 
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  FAIL  anchor specs prints ready rows
+        got: # not read: ds (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=15;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M5	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency response: Deviation=+/-1dB 15 Hz - 30 kHz
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  FAIL  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+        got: # not read: ds (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=30	20	1	-	man	service_manual	Maximum input level: > +20 dBu @ 30 Hz (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level before clipping: f=1kHz +26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	out_dbu	holdout	f=1000	-68	0	res=1	man	service_manual	Maximum gain: HIGH +68 dB
+M4	fr_db	holdout	f=20;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: 20Hz to 20kHz (+0/-0.5dB)
+M5	fr_db	holdout	f=20000;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: 20Hz to 20kHz (+0/-0.5dB)
+M6	thd_max_pct	holdout	f=1000	-30	0.04	-	man	service_manual	Total harmonic distortion (THD): f = 1kHz, Gain = +40 dB, Out level = +10dBu < 0.04%
+
+  PASS  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+  FAIL  a table with | is read: response, first gain, end of a gain range, THD
+        got: # not read: ds (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	-	1	-	web573	service_manual	Maximum output level before clip: f=1kHz +27dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	out_dbu	holdout	f=1000	-70	0	res=1	web573	service_manual	Maximum gain: +70dB (+76dB in 300 Ohms)
+M3	fr_db	holdout	f=10;ref_f=1000	-	0	1	web573	service_manual	Frequency response: Gain=+40dB Zin=150 Deviation < 1dB 10Hz-50kHz
+M4	fr_db	holdout	f=50000;ref_f=1000	-	0	1	web573	service_manual	Frequency response: Gain=+40dB Zin=150 Deviation < 1dB 10Hz-50kHz
+M5	thd_max_pct	holdout	f=1000	-	0.008	-	web573	service_manual	THD: f=1kHz Gain=+40dB < 0.008%
+M6	out_dbu	holdout	f=1000	-48	0	res=1	web573	service_manual	DI gain range: -22dB to +48dB
+
+  PASS  the same numbers in a second source are asked for once
+  FAIL  range then tolerance; gain with its own tolerance
+        got: missing [('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '20000', '-60', '0', '1')] wrong [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=20;ref_f=1000	-	0	1	man	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB
+M2	fr_db	holdout	f=20000;ref_f=1000	-	0	1	man	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB
+M3	out_dbu	holdout	f=1000	-45	0	1	man	service_manual	Gain: 45 dB, ± 1 dB
+
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  FAIL  20,000 is twenty thousand
+        got: missing [('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '20000', '-60', '0', '1')] wrong [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=20;ref_f=1000	-	0	1	man	service_manual	FREQUENCY RESPONSE: ±1 dB, 20-20,000 Hz.
+M2	fr_db	holdout	f=20000;ref_f=1000	-	0	1	man	service_manual	FREQUENCY RESPONSE: ±1 dB, 20-20,000 Hz.
+
+  PASS  20,000 is twenty thousand: its own rows settle it
+  FAIL  0,005 % and 0,5 dB are decimals
+        got: missing [('out_dbu', '20', '-60', '0', '0.5'), ('out_dbu', '20000', '-60', '0', '0.5')] wrong [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	-	0.005	-	man	service_manual	THD: 0,005 %
+M2	fr_db	holdout	f=20;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: 20 Hz - 20 kHz ±0,5 dB
+M3	fr_db	holdout	f=20000;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: 20 Hz - 20 kHz ±0,5 dB
+
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  FAIL  cps and kc
+        got: missing [('out_dbu', '15000', '-60', '0', '1'), ('out_dbu', '18000', '-60', '0', '2'), ('out_dbu', '20', '-60', '0', '2'), ('out_dbu', '30', '-60', '0', '1')] wrong [('fr_db', '15000', '-', '0', '1'), ('fr_db', '18000', '-', '0', '2'), ('fr_db', '20', '-', '0', '2'), ('fr_db', '30', '-', '0', '1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 4 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=30;ref_f=1000	-	0	1	man	service_manual	Frequency response: ±1 dB, 30 to 15,000 cps
+M2	fr_db	holdout	f=15000;ref_f=1000	-	0	1	man	service_manual	Frequency response: ±1 dB, 30 to 15,000 cps
+M3	fr_db	holdout	f=20;ref_f=1000	-	0	2	man	service_manual	Bandwidth: ±2 dB 20 cps to 18 kc
+M4	fr_db	holdout	f=18000;ref_f=1000	-	0	2	man	service_manual	Bandwidth: ±2 dB 20 cps to 18 kc
+
+  PASS  cps and kc: its own rows settle it
+  FAIL  .3 without a zero and without dB
+        got: missing [('out_dbu', '20000', '-60', '0', '0.3'), ('out_dbu', '30', '-60', '0', '0.3')] wrong [('fr_db', '20000', '-', '0', '0.3'), ('fr_db', '30', '-', '0', '0.3')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=30;ref_f=1000	-	0	0.3	man	service_manual	Frequency Response: +0, -.3, 30 to 20 kHz
+M2	fr_db	holdout	f=20000;ref_f=1000	-	0	0.3	man	service_manual	Frequency Response: +0, -.3, 30 to 20 kHz
+
+  PASS  .3 without a zero and without dB: its own rows settle it
+  FAIL  (+0dB / -1dB)
+        got: missing [('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '30000', '-60', '0', '1')] wrong [('fr_db', '20', '-', '0', '1'), ('fr_db', '30000', '-', '0', '1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=20;ref_f=1000	-	0	1	man	service_manual	Frequency Response: 20Hz - 30kHz (+0dB / -1dB)
+M2	fr_db	holdout	f=30000;ref_f=1000	-	0	1	man	service_manual	Frequency Response: 20Hz - 30kHz (+0dB / -1dB)
+
+  PASS  (+0dB / -1dB): its own rows settle it
+  FAIL  a level at a frequency is that level, not 0 dB
+        got: missing [('out_dbu', '20', '-60', '0', '0.5'), ('out_dbu', '20000', '-60', '0', '0.5'), ('out_dbu', '40000', '-60', '-3', '-')] wrong [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '40000', '-', '-3', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=20;ref_f=1000	-	0	0.5	man	service_manual	Frequency Response: +/-0.5dB 20Hz to 20kHz, -3dB at 40kHz Eq Out.
+M2	fr_db	holdout	f=20000;ref_f=1000	-	0	0.5	man	service_manual	Frequency Response: +/-0.5dB 20Hz to 20kHz, -3dB at 40kHz Eq Out.
+M3	fr_db	holdout	f=40000;ref_f=1000	-	-3	-	man	service_manual	Frequency Response: +/-0.5dB 20Hz to 20kHz, -3dB at 40kHz Eq Out.
+
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  FAIL  -3 dB ends
+        got: missing [('out_dbu', '10', '-60', '-3', '-'), ('out_dbu', '35000', '-60', '-3', '-')] wrong [('fr_db', '10', '-', '-3', '-'), ('fr_db', '35000', '-', '-3', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=10;ref_f=1000	-	-3	-	man	service_manual	Frequency Response: 10Hz - 35kHz (-3dB)
+M2	fr_db	holdout	f=35000;ref_f=1000	-	-3	-	man	service_manual	Frequency Response: 10Hz - 35kHz (-3dB)
+
+  PASS  -3 dB ends: its own rows settle it
+  FAIL  two ranges, each its own tolerance
+        got: missing [('out_dbu', '20', '-60', '0', '0.5'), ('out_dbu', '20000', '-60', '0', '0.5'), ('out_dbu', '5', '-60', '0', '3'), ('out_dbu', '80000', '-60', '0', '3')] wrong [('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '5', '-', '0', '3'), ('fr_db', '80000', '-', '0', '3')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 4 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=20;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: ±0.5 dB 20 Hz to 20 kHz, ±3 dB 5 Hz to 80 kHz
+M2	fr_db	holdout	f=20000;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: ±0.5 dB 20 Hz to 20 kHz, ±3 dB 5 Hz to 80 kHz
+M3	fr_db	holdout	f=5;ref_f=1000	-	0	3	man	service_manual	Frequency response: ±0.5 dB 20 Hz to 20 kHz, ±3 dB 5 Hz to 80 kHz
+M4	fr_db	holdout	f=80000;ref_f=1000	-	0	3	man	service_manual	Frequency response: ±0.5 dB 20 Hz to 20 kHz, ±3 dB 5 Hz to 80 kHz
+
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  FAIL  response under a heading, wrapped
+        got: missing [('out_dbu', '10', '-60', '0', '0.1'), ('out_dbu', '120000', '-60', '-2.6', '-'), ('out_dbu', '31500', '-60', '0', '0.1')] wrong [('fr_db', '10', '-', '0', '0.1'), ('fr_db', '120000', '-', '-2.6', '-'), ('fr_db', '31500', '-', '0', '0.1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=10;ref_f=1000	-	0	0.1	man	service_manual	FREQUENCY RESPONSE: Main output, no load Main Output +/- 0.1dBu from 10Hz to 31.5kHz -2.6dB @ 120kHz
+M2	fr_db	holdout	f=31500;ref_f=1000	-	0	0.1	man	service_manual	FREQUENCY RESPONSE: Main output, no load Main Output +/- 0.1dBu from 10Hz to 31.5kHz -2.6dB @ 120kHz
+M3	fr_db	holdout	f=120000;ref_f=1000	-	-2.6	-	man	service_manual	FREQUENCY RESPONSE: Main output, no load Main Output +/- 0.1dBu from 10Hz to 31.5kHz -2.6dB @ 120kHz
+
+  PASS  response under a heading, wrapped: its own rows settle it
+  FAIL  .05 % is not 5 %; the level is at the output
+        got: missing [('thd_max_pct', '1000', '28 out', '0.1', '-'), ('thd_max_pct', '1000', '4 out', '0.05', '-')] wrong [('thd_max_pct', '1000', '-', '0.05', '-'), ('thd_max_pct', '1000', '-', '0.1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	-	0.05	-	man	service_manual	Distortion: Less than .05% @ +4dBu out
+M2	thd_max_pct	holdout	f=1000	-	0.1	-	man	service_manual	Distortion: Less than .1% @ +28dBu out
+
+  PASS  .05 % is not 5 %; the level is at the output: its own rows settle it
+  FAIL  THD over a band: both ends; the meter bandwidth is no test frequency
+        got: missing [('thd_max_pct', '10000', '20 out', '0.07', '-'), ('thd_max_pct', '50', '20 out', '0.07', '-')] wrong [('thd_max_pct', '10000', '-', '0.07', '-'), ('thd_max_pct', '50', '-', '0.07', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=50	-	0.07	-	man	service_manual	Distortion: (80kHz bandwidth) Not more than 0.07% from 50Hz to 10kHz at +20dBu output
+M2	thd_max_pct	holdout	f=10000	-	0.07	-	man	service_manual	Distortion: (80kHz bandwidth) Not more than 0.07% from 50Hz to 10kHz at +20dBu output
+
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  FAIL  THD at a printed input level
+        got: missing [('thd_max_pct', '1000', '20 out', '0.0025', '-'), ('thd_max_pct', '20', '20 out', '0.025', '-')] wrong [('thd_max_pct', '1000', '-', '0.0025', '-'), ('thd_max_pct', '20', '-', '0.025', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 4 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	-	0.0025	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE: @ 1kHz, +20dBu output level, no load. Better than 0.0025%
+M2	thd_max_pct	holdout	f=20	-	0.025	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE: @ 20Hz, +20dBu output level, no load. 0.025% Typical (2nd and 3rd harmonic)
+M3	thd_max_pct	holdout	f=100	20	0.015	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE WITH SILK ENGAGED: TEXTURE @ min @ 100Hz, +20dBu input level, no load 0.015%, mostly 3rd harmonic (typical)
+M4	thd_max_pct	holdout	f=100	20	2	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE WITH SILK ENGAGED: TEXTURE @ max @ 100Hz, +20dBu input level, no load 2%, mostly 2nd harmonic
+
+  PASS  THD at a printed input level: its own rows settle it
+  FAIL  headings above the values (web page)
+        got: missing [('out_dbu', '15000', '-60', '0', '1'), ('out_dbu', '30', '-60', '0', '1'), ('thd_max_pct', '1000', '16 out', '1', '-')] wrong [('fr_db', '15000', '-', '0', '1'), ('fr_db', '30', '-', '0', '1'), ('thd_max_pct', '1000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=30;ref_f=1000	-	0	1	man	service_manual	Frequency Response: +0/-1 dB 30 Hz to 15kHz
+M2	fr_db	holdout	f=15000;ref_f=1000	-	0	1	man	service_manual	Frequency Response: +0/-1 dB 30 Hz to 15kHz
+M3	out_dbu	holdout	f=1000	-40	0	1	man	service_manual	Gain: 40 dB ±1dB
+M4	thd_max_pct	holdout	f=1000	16	1	-	man	service_manual	Input Level: +16 dB maximum (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit) (ĐOÁN: dB without its reference, read as dBu)
+M5	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Output Level: +16 dB maximum (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit) (ĐOÁN: dB without its reference, read as dBu)
+M6	thd_max_pct	holdout	f=1000	-	0.5	-	man	service_manual	Distortion: Less than 0.5% THD (0.25% typical) at ±10 dBm
+
+  PASS  headings above the values (web page): its own rows settle it
+  FAIL  bold headings (web page)
+        got: missing [('thd_max_pct', '1000', '26.5 out', '1', '-'), ('thd_max_pct', '20', '25 out', '1', '-'), ('thd_max_pct', '30000', '25 out', '1', '-')] wrong [('thd_max_pct', '1000', '-', '1', '-'), ('thd_max_pct', '20', '-', '1', '-'), ('thd_max_pct', '30000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 4 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	26	1	-	man	service_manual	MAXIMUM INPUT LEVEL: @ 1 kHz:+26 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	MAXIMUM OUTPUT LEVEL: 1 kHz: +26.5 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	thd_max_pct	holdout	f=20	-	1	-	man	service_manual	MAXIMUM OUTPUT LEVEL: 20 Hz to 30kHz +25 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M4	thd_max_pct	holdout	f=30000	-	1	-	man	service_manual	MAXIMUM OUTPUT LEVEL: 20 Hz to 30kHz +25 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+
+  PASS  bold headings (web page): its own rows settle it
+  PASS  the channels of one line and of the next line
+  PASS  the channels of one line and of the next line: its own rows settle it
+  FAIL  a second setting on the next line
+        got: missing [('thd_max_pct', '100', '20 out', '0.03', '-'), ('thd_max_pct', '100', '20 out', '1.5', '-')] wrong [('thd_max_pct', '100', '-', '0.03', '-'), ('thd_max_pct', '100', '-', '1.5', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=100	-	0.03	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE (WITH SILK ENGAGED): TEXTURE @ min, 100 Hz, +20 dBu O/P level, no load: 0.03%, mostly 3rd harmonic
+M2	thd_max_pct	holdout	f=100	-	1.5	-	man	service_manual	TOTAL HARMONIC DISTORTION AND NOISE (WITH SILK ENGAGED): TEXTURE @ max, 100 Hz, +20 dBu O/P level, no load: 1.5%, mostly 2nd harmonic
+
+  PASS  a second setting on the next line: its own rows settle it
+  PASS  the maximum gain among the lines under one label
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  FAIL  two levels behind commas; clipping level
+        got: missing [('thd_max_pct', '1000', '30 out', '1', '-')] wrong [('thd_max_pct', '1000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 3 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	8	1	-	man	service_manual	Maximum Input Levels: MIC, +8 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	36	1	-	man	service_manual	Maximum Input Levels: Unbal HI-Z Input, +36 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Clipping Level: +30 dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  PASS  gain ranges: the top, not the step, not the minus of a dash
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  FAIL  gain and maximum output inside the lines Input and Output
+        got: missing [('thd_max_pct', '1000', '26 out', '1', '-')] wrong [('thd_max_pct', '1000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-80	0	res=1	man	service_manual	Microphone Input gain: +80db to +20dB in 5dB steps.
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Output: Maximum output is >+26dBu into 600W (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  PASS  a gain at a printed frequency
+  PASS  a gain at a printed frequency: its own rows settle it
+  FAIL  the dB in the label; two frequencies for one level
+        got: missing [('out_dbu', '100000', '-60', '-3', '-'), ('out_dbu', '20', '-60', '0', '0.5'), ('out_dbu', '20000', '-60', '0', '0.5'), ('out_dbu', '5', '-60', '-3', '-'), ('out_dbu', '60000', '-60', '-1', '-'), ('out_dbu', '8', '-60', '-1', '-')] wrong [('fr_db', '100000', '-', '-3', '-'), ('fr_db', '20', '-', '0', '0.5'), ('fr_db', '20000', '-', '0', '0.5'), ('fr_db', '5', '-', '-3', '-'), ('fr_db', '60000', '-', '-1', '-'), ('fr_db', '8', '-', '-1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=5;ref_f=1000	-	-3	-	man	service_manual	Bandwidth (-3 dB): 5 Hz to 100 kHz
+M2	fr_db	holdout	f=100000;ref_f=1000	-	-3	-	man	service_manual	Bandwidth (-3 dB): 5 Hz to 100 kHz
+M3	fr_db	holdout	f=20;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz
+M4	fr_db	holdout	f=20000;ref_f=1000	-	0	0.5	man	service_manual	Frequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz
+M5	fr_db	holdout	f=8;ref_f=1000	-	-1	-	man	service_manual	Frequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz
+M6	fr_db	holdout	f=60000;ref_f=1000	-	-1	-	man	service_manual	Frequency response: ±0.5 dB, 20 Hz to 20 kHz; -1 dB at 8 Hz and 60 kHz
+
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  FAIL  gain tolerance in brackets; a lamp is no maximum
+        got: missing [('thd_max_pct', '1000', '26 out', '1', '-')] wrong [('thd_max_pct', '1000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000	-45	0	1	man	service_manual	Maximum Gain: 45 dB (±1 dB)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum output level: +26 dBu into 10k ohm. (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  FAIL  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+        got: missing [('out_dbu', '10', '-60', '-0.15', '-'), ('out_dbu', '20000', '-60', '-0.1', '-'), ('thd_max_pct', '1000', '30 out', '0.009', '-')] wrong [('fr_db', '10', '-', '-0.15', '-'), ('fr_db', '20000', '-', '-0.1', '-'), ('thd_max_pct', '1000', '-', '0.009', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	18	0.01	-	man	service_manual	Maximum input level: +18dBu or 4.8V RMS @ 0.01% THD
+M2	thd_max_pct	holdout	f=1000	-	0.009	-	man	service_manual	Maximum Output with 100 kOhm load: +30dBu @.009%THD+N, BW 22Hz-22Khz, 1Khz sine
+M3	fr_db	holdout	f=10;ref_f=1000	-	-0.15	-	man	service_manual	Frequency Response: -0.15dB @ 10Hz, -0.1dB @ 20KHz
+M4	fr_db	holdout	f=20000;ref_f=1000	-	-0.1	-	man	service_manual	Frequency Response: -0.15dB @ 10Hz, -0.1dB @ 20KHz
+M5	thd_max_pct	holdout	f=2000	-	0.004	-	man	service_manual	Total Harmonic Distortion (2kHz sine @ +4dBu, BW 22Hz-22kHz): 0.004 % THD+N
+M6	out_dbu	holdout	f=1000	-13	0	res=1	man	service_manual	Maximum Gain: 13 dB
+
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  FAIL  one space between label and value, a second column on the page
+        got: missing [('out_dbu', '20', '-60', '0', '1'), ('out_dbu', '20000', '-60', '0', '1'), ('thd_max_pct', '1000', '22 out', '1', '-')] wrong [('fr_db', '20', '-', '0', '1'), ('fr_db', '20000', '-', '0', '1'), ('thd_max_pct', '1000', '-', '1', '-')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 4 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	thd_max_pct	holdout	f=1000	21	1	-	man	service_manual	Maximum Input Level: +21dBu (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M2	thd_max_pct	holdout	f=1000	-	1	-	man	service_manual	Maximum Output Level: +22dBu into 10k Ohms Load Conforming to IEC 127-2 (ĐOÁN: the maker prints no THD for this level; 1 % as the start of clipping is the convention of the kit)
+M3	fr_db	holdout	f=20;ref_f=1000	-	0	1	man	service_manual	Frequency response: 20 Hz - 20 kHz ±1 dB
+M4	fr_db	holdout	f=20000;ref_f=1000	-	0	1	man	service_manual	Frequency response: 20 Hz - 20 kHz ±1 dB
+
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  FAIL  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+        got: missing [('out_dbu', '15000', '-60', '0', '1'), ('out_dbu', '30', '-60', '0', '1')] wrong [('fr_db', '15000', '-', '0', '1'), ('fr_db', '30', '-', '0', '1')]
+# not read: again (does not name XQ700), ds (does not name XQ700), web573 (does not name XQ700)
+# 2 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	fr_db	holdout	f=30;ref_f=1000	-	0	1	man	service_manual	Frequency Response: +0/-1 dB 30 Hz to 15kHz
+M2	fr_db	holdout	f=15000;ref_f=1000	-	0	1	man	service_manual	Frequency Response: +0/-1 dB 30 Hz to 15kHz
+
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  PASS  dot leaders
+  PASS  dot leaders: its own rows settle it
+  PASS  NEG noise, gain reduction, IMD, filters, meters
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  PASS  the note quotes the line as printed, with its own conditions only
+  PASS  one row for the maximum, none for the lamp
+  PASS  maximum output without a THD: 1 % carries ĐOÁN in the note column
+  PASS  S0 says it too
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+  PASS  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+  PASS  a level in dB without its reference: read as dBu, ĐOÁN
+  PASS  a file that does not name the gear is said to be unread
+  FAIL  the drafted rows run as they are on a circuit with a transistor
+        got: # gmk 0.16.31 anchor | netlist Q.net sha256 ca0aaa14 | targets targets.tsv sha256 77812b42
+# dsp stamp: none (no dsp_src: in Gate)
+# cmd: gmk.py anchor netlist/Q.net --targets targets.tsv --models ../../../home/claude/lanes/A2/gearmodkit/kit/models/audio_std.lib --map sync_map.tsv --in IN --out OUT --root .
+FAIL M3: metric thd_max_pct requires numeric in_dbu
+=> FAIL
+
+=> FAIL (27 failed)
+rc=1

@@ -1,0 +1,29 @@
+$ python3 -I gearmodkit/kit/tests/test_friction_gates.py gearmodkit/kit/tools/gmk.py coverage
+HEAD ef2d472 dirty: ?? gearmodkit/kit/tests/test_friction_gates.py 
+coverage: S0 passed with an empty search log and failed as soon as one page was logged
+  FAIL  absent log: S0 and S1 PASS, both name the 7 classes still missing
+        got: [(0, '== gmk 0.16.31 stage check S0\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS0          PASS\ncurrent     S3+\n=> PASS\n'), (0, '== gmk 0.16.31 stage check S1\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS1          PASS | op-compare NOT RUN: NONE passive divider, every DC voltage is 0 V\ncurrent     S3+\n=> PASS\n')]
+  PASS  absent log: `check` says the same words and does not stop on them
+  FAIL  NEG --release, absent log: FAIL
+        got: search_log  0 row(s): FAIL sources/search_log.tsv missing
+  FAIL  empty log: S0 and S1 PASS, both name the 7 classes still missing
+        got: [(0, '== gmk 0.16.31 stage check S0\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS0          PASS\ncurrent     S3+\n=> PASS\n'), (0, '== gmk 0.16.31 stage check S1\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS1          PASS | op-compare NOT RUN: NONE passive divider, every DC voltage is 0 V\ncurrent     S3+\n=> PASS\n')]
+  PASS  empty log: `check` says the same words and does not stop on them
+  PASS  NEG --release, empty log: FAIL
+  FAIL  started log: S0 and S1 PASS, both name the 6 classes still missing
+        got: [(1, '== gmk 0.16.31 stage check S0\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS0          FAIL: search_log: class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones); class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\ncurrent     S0\n=> FAIL\n'), (1, '== gmk 0.16.31 stage check S1\nDECISIONS   DECISIONS.md | netlist Ref r1 195e83a8\nS1          FAIL: S0 chưa đạt | op-compare NOT RUN: NONE passive divider, every DC voltage is 0 V\ncurrent     S0\n=> FAIL\n')]
+  FAIL  started log: `check` says the same words and does not stop on them
+        got: ['search_log  1 row(s): FAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones) | class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones) | class bench: no row in search_log.tsv (open a page, or let `source']
+  PASS  NEG --release, started log: FAIL
+  PASS  complete log: S0 and S1 PASS, nothing to name
+  PASS  complete log: `check` says the same words and does not stop on them
+  PASS  NEG --release, complete log: PASS
+  FAIL  empty and started: the same sentence
+        got: {'absent': None, 'empty': None, 'started': None, 'complete': None}
+  PASS  NEG evidence with a wrong sha: S0 FAILs at once
+  PASS  NEG evidence with a wrong sha: S1 FAILs at once
+  PASS  NEG ... and `check`
+  FAIL  NEG a log nobody can read: S0 FAILs
+        got: home/claude/lanes/A1/gearmodkit/kit/tools/gmk/stage.py", line 322, in evaluate_stages\n    s1 = _eval_s1(root, text, cfg, rows, s0, schematic)\n  File "/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/stage.py", line 203, in _eval_s1\n    for refs_, codes_, ids_ in src_part_todo(root):\n                               ~~~~~~~~~~~~~^^^^^^\n  File "/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py", line 258, in src_part_todo\n    rows = _src_plan(root)[2]; done = _src_done(root); out = []\n                                      ~~~~~~~~~^^^^^^\n  File "/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py", line 330, in _src_done\n    for l in open(lp, encoding=\'utf8\').read().splitlines():\n             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File "<frozen codecs>", line 325, in decode\nUnicodeDecodeError: \'utf-8\' codec can\'t decode byte 0xff in position 0: invalid start byte\n')
+=> FAIL (7 failed)
+rc=1

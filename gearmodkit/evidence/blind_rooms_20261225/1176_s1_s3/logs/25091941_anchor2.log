@@ -1,0 +1,3 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py anchor netlist/UA1176LN_R1.net --targets targets.tsv --root . --in IN --out OUT --map sync_map.tsv --models spice/models.lib
+FAIL M1: fr_db runs the linear solver, which leaves Q1, Q2, Q3 OPEN. Use metric `out_dbu` with in=<node>;out=<node> at a level below clip.
+rc=1

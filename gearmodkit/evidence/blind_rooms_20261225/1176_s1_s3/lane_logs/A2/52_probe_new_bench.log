@@ -1,0 +1,49 @@
+$ /home/claude/lanes/log_A2/probe.sh TS500 f83=t83_pipe.txt=https://www.soundskulptor.com/forum/index.php?topic=83.0 f134=t134.txt=https://www.soundskulptor.com/forum/index.php?topic=134.0 f83b=t83_flat.txt
+# 2026-12-25T09:46:35Z HEAD 613329b dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+--- anchor specs 
+# 41 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=1000;out=TP1	-5.740	5.14	-	f134	forum	TP1 = 1.4 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M2	out_dbu	holdout	f=1000;out=TP2	-5.740	17.78	-	f134	forum	TP2 = 6 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M3	out_dbu	holdout	f=1000;out=TP3	-5.740	10.85	-	f134	forum	TP3 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M4	out_dbu	holdout	f=1000;out=TP4	-5.740	10.85	-	f134	forum	TP4 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M5	out_dbu	holdout	f=1000;out=TP5	-5.740	10.85	-	f134	forum	TP5 = 2.7 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M6	out_dbu	holdout	f=1000;out=TP6	-5.740	10.18	-	f134	forum	TP6 = 2.5 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M7	out_dbu	holdout	f=1000;out=TP7	-5.740	16.02	-	f134	forum	TP7 = 4.9 VAC for 0.4 VAC in: Input=1kHz-0.4VAC, Both pot at 10, SPEED on 30', SAT on -, BIAS on right,
+M8	out_dbu	holdout	f=1000	-5.740	21.49	-	f83	forum	9.2 VAC out for 0.4 VAC in: TAPE SAT on left [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M9	out_dbu	holdout	f=1000	-5.740	19.60	-	f83	forum	7.4 VAC out for 0.4 VAC in: TAPE SAT on center [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M10	out_dbu	holdout	f=1000	-5.740	19.24	-	f83	forum	7.1 VAC out for 0.4 VAC in: TAPE SAT on right [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M11	out_dbu	holdout	f=40	-9.823	21.68	-	f83	forum	9.4 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M12	out_dbu	holdout	f=40	-9.823	20.81	-	f83	forum	8.5 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M13	out_dbu	holdout	f=40	-9.823	19.72	-	f83	forum	7.5 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M14	out_dbu	holdout	f=60	-9.823	19.72	-	f83	forum	7.5 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M15	out_dbu	holdout	f=60	-9.823	21.59	-	f83	forum	9.3 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M16	out_dbu	holdout	f=60	-9.823	21.01	-	f83	forum	8.7 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M17	out_dbu	holdout	f=80	-9.823	16.87	-	f83	forum	5.4 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M18	out_dbu	holdout	f=80	-9.823	20.17	-	f83	forum	7.9 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M19	out_dbu	holdout	f=80	-9.823	21.59	-	f83	forum	9.3 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M20	out_dbu	holdout	f=80	-9.823	17.93	-	f83	forum	6.1 VAC out for 0.25 VAC in: BIAS on right [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M21	out_dbu	holdout	f=10000	-9.823	10.18	-	f83	forum	2.5 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M22	out_dbu	holdout	f=10000	-9.823	14.47	-	f83	forum	4.1 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M23	out_dbu	holdout	f=10000	-9.823	16.37	-	f83	forum	5.1 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M24	out_dbu	holdout	f=10000	-9.823	16.37	-	f83	forum	5.1 VAC out for 0.25 VAC in: SPEED on 7.5' and BIAS on right [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M25	out_dbu	holdout	f=1000	-5.740	21.49	-	f83b	forum	9.2 VAC out for 0.4 VAC in: TAPE SAT on left [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M26	out_dbu	holdout	f=1000	-5.740	19.60	-	f83b	forum	7.4 VAC out for 0.4 VAC in: TAPE SAT on center [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M27	out_dbu	holdout	f=1000	-5.740	19.24	-	f83b	forum	7.1 VAC out for 0.4 VAC in: TAPE SAT on right [Input signal = sine 1kHz, 0.4VAC; (on input XLR between pins 2&3); BIAS on right; TS500 ON; Both pots on 10]
+M28	out_dbu	holdout	f=40	-9.823	21.68	-	f83b	forum	9.4 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M29	out_dbu	holdout	f=40	-9.823	20.81	-	f83b	forum	8.5 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M30	out_dbu	holdout	f=40	-9.823	19.72	-	f83b	forum	7.5 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 40 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M31	out_dbu	holdout	f=60	-9.823	19.72	-	f83b	forum	7.5 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M32	out_dbu	holdout	f=60	-9.823	21.59	-	f83b	forum	9.3 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M33	out_dbu	holdout	f=60	-9.823	21.01	-	f83b	forum	8.7 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 60 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M34	out_dbu	holdout	f=80	-9.823	16.87	-	f83b	forum	5.4 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M35	out_dbu	holdout	f=80	-9.823	20.17	-	f83b	forum	7.9 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M36	out_dbu	holdout	f=80	-9.823	21.59	-	f83b	forum	9.3 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M37	out_dbu	holdout	f=80	-9.823	17.93	-	f83b	forum	6.1 VAC out for 0.25 VAC in: BIAS on right [Input signal = sine 80 Hz - 0.25VAC; TAPE SAT on left; BIAS on center; Both pots on 10]
+M38	out_dbu	holdout	f=10000	-9.823	10.18	-	f83b	forum	2.5 VAC out for 0.25 VAC in: SPEED on 7.5' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M39	out_dbu	holdout	f=10000	-9.823	14.47	-	f83b	forum	4.1 VAC out for 0.25 VAC in: SPEED on 15' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M40	out_dbu	holdout	f=10000	-9.823	16.37	-	f83b	forum	5.1 VAC out for 0.25 VAC in: SPEED on 30' [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+M41	out_dbu	holdout	f=10000	-9.823	16.37	-	f83b	forum	5.1 VAC out for 0.25 VAC in: SPEED on 7.5' and BIAS on right [Input signal = sine 10kHz - 0.25VAC; TAPE SAT on left; BIAS on left; Both pots on 10]
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

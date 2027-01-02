@@ -1,0 +1,35 @@
+$ sources fetch patent B/patent/US9zz 
+rc 0 logged S001 [patent] B/patent/US9zz OPENED NOT_FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=4b044ffb6ee8
+
+# source: B/patent/US9zz
+# class: patent  fetched: 2026-12-26  plan: -
+# capture: tool=kit-fetch status=200 via=wayback attempts=direct:302:0B:sent on to B/other wayback:200:10999B text_bytes=10999 img_content=0 body_sha=2b169f4c3d36e70cfbe3f9b4759aac9511f4fbb6950ee78e12aa3fbbd111f527
+# ---
+generic text about nothing in particular that goes on. generic text about nothing in p
+$ sources audit 
+rc 1 FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class bench: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 1 row(s), 6 problem(s)  NEXT: gmk.py sources plan --root /home/claude/scratchV/fix_t/p
+
+$ sources fetch bench B/m1 
+rc 2 logged S002 [bench] B/m1 BLOCKED - tool=kit-fetch evidence=sources/ev/S002.txt sha=355e7f6118db
+BLOCKED B/m1: direct:302:0B:sent on to B/other wayback:404:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach bench B/m1 --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+
+$ sources fetch bench B/m2 
+rc 2 logged S003 [bench] B/m2 BLOCKED - tool=kit-fetch evidence=sources/ev/S003.txt sha=fe0c82a5a2c4
+BLOCKED B/m2: direct:302:0B:sent on to B/other wayback:404:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach bench B/m2 --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/fix_t/p`
+
+$ sources audit 
+rc 1 FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 3 row(s), 5 problem(s)  NEXT: gmk.py sources plan --root /home/claude/scratchV/fix_t/p
+

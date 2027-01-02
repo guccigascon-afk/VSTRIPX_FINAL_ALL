@@ -1,0 +1,31 @@
+# Neve BA283AM output amplifier, drawing EX/10283 issue D (sources/neve_1073_service.pdf p.6), pins A+J to 0V
+# GAIN switch network at pin K: R44 1k5 + C5 100u, drawing EH10023 (1073), p.2. Snubber R64/C9 across LO1166 secondary, p.2.
+# TR1/TR2 drawn BC184C: BC550C card used as equivalent part (UNVERIFIED). RL = assumed 600 ohm line load (not in the unit).
+.section MAIN 1
+J1 EDGE IO 1=IN 2=OUT 3=0V 4=VCC
+C1 C 10u 1=C1R1 2=IN
+R1 R 2k2 1=C1R1 2=B1
+R2 R 56k 1=B1 2=BIASW
+C3 C 4700p 1=B1 2=K
+C2 C 220p 1=B1 2=C1C
+R3 R 68k 1=VCC 2=C1C
+TR1 NPN BC550C C=C1C B=B1 E=K
+R4 R 1k2 1=K 2=0V
+R5 R 3k3 1=FB 2=K
+C5 C 330p 1=FB 2=K
+C4 C 80u 1=COL 2=FB
+TR2 NPN BC550C C=COL B=C1C E=B3
+R6 R 18k 1=B3 2=0V
+TR3 NPN 2N3055 C=COL B=B3 E=E3
+RV1 POT 4k7B HI=E3 W=BIASW LO=0V
+R7 R 47 1=E3 2=0V
+C6 C 80u 1=VCC 2=E3
+C7 C 80u 1=COL 2=F
+R8 R 33k 1=F 2=0V
+SW1 SWITCH SPDT C=K HI=KG LO=-
+R44 R 1k5 1=KG 2=KC
+C5K C 100u 1=KC 2=0V
+T1 XFMR 1:1.673 P_TOP=COL P_BOTTOM=VCC S_TOP=OUT S_BOTTOM=0V
+R64 R 1k5 1=OUT 2=SN
+C9 C 10n 1=SN 2=0V
+RL R 600 1=OUT 2=0V

@@ -1,0 +1,10 @@
+$ /home/claude/lanes/log_A2/probe.sh 1176LN urei=scan.pdf
+# 2026-12-25T09:38:48Z HEAD 4f16923 dirty: 
+--- anchor specs --ocr
+# OCR: scan.pdf, 1 page(s) -> scan.pdf.txt
+# urei does not name 1176LN, yet holds 6 number(s): if it is this machine, write its name into sources/scan.pdf.txt, else `# skip urei scan 1: <what it is>`
+# 0 number(s) printed by the maker without a row; NOT A RESULT yet: 1 scan(s) not read, see above; add `;set=<switch and pot positions>` to cond
+rc=1
+--- stage check S0 with these rows
+S0          FAIL: 1 number(s) the maker prints have no row in targets.tsv: urei does not name 1176LN, yet holds 6 number(s): if it is this machine, write its name into sources/scan.pdf.txt, else `# skip urei scan 1: <what it is>` -> `gmk.py anchor specs --root /tmp/tmp.0Py7dqeg1x >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there | missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

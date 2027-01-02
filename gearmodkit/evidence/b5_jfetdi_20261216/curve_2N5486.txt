@@ -1,0 +1,4 @@
+# curve-check 2N5486 card sha256 b554775d csv /working_dir/c_bc4a9c285811bc79/tmp/slim_r6/kit/models/curves/2N5486_id_vgs.csv sha256 b39c4557 method plot
+# kind jfet | max-err - | 8 points | models spice/models.lib
+# max_rel_err = 6.12% | median_rel_err = 3.53%
+=> PASS

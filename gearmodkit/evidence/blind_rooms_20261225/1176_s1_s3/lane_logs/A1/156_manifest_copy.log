@@ -1,0 +1,13 @@
+$ /home/claude/lanes/log_A1/mcopy.sh
+HEAD 41bf7f2 dirty: 
+manifest updated: 101 entries -> /tmp/tmp.ws8XT9cKFz/gearmodkit/kit/MANIFEST
+rc=0
+  ok   kit/stages/S1_golden_netlist.md points to kit/TOOLS.md
+  ok   README tells how to install in other agents
+PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)
+slim_portable rc=0
+  PASS  reason '' -> FAIL
+
+=> PASS
+blind_audit_holes rc=0
+rc=0

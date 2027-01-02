@@ -1,0 +1,2 @@
+$ git clone -q --depth 1 https://github.com/automeris-io/WebPlotDigitizer.git WPD
+rc=0

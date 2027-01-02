@@ -1,0 +1,64 @@
+* Teletronix LA-2A Closed-Loop Electro-Optical Sidechain + T4B Attenuator
+* PROVENANCE: MODEL_BEHAVIORAL_OPTO (UA LA-2A manual targets: ~10 ms attack,
+*   dual-stage release 40-80 ms fast + 0.5-5 s slow memory tail, Compress/Limit).
+*   NO VTL5C3 substitution. Dedicated EL-panel + CdS dual-stage memory state.
+*   Real T4B EL luminance-vs-voltage & CdS unit-to-unit spread remain UNMEASURED.
+*
+* Pins:
+*   in     - audio envelope input (Vrms equivalent, >= 0)
+*   out    - attenuated audio envelope output (after R_SER + T4B CdS cell)
+*   sc_det - rectified sidechain EL-panel drive command (0..1)
+*   v_fast - fast EL/CdS optical state (0..1)
+*   v_slow - slow CdS memory tail state (0..1)
+*
+* Parameters:
+*   r_ser       - series resistor (68k per LA-2A attenuator divider)
+*   r_dark      - dark CdS cell resistance (10 MEG)
+*   r_on        - illuminated effective CdS cell resistance (2k)
+*   gamma       - CdS conductance power-law exponent (1.6)
+*   mode_limit  - 0 = COMPRESS, 1 = LIMIT
+*   thresh_comp - Compress threshold at output detector (Vrms)
+*   thresh_lim  - Limit threshold at output detector (Vrms)
+*   sc_gain_comp- Compress sidechain loop gain
+*   sc_gain_lim - Limit sidechain loop gain (steeper ratio above threshold)
+*   knee        - smooth soft-knee width (V)
+*   tau_a       - attack time constant (s)
+*   tau_r1      - fast release time constant (s, 40-80 ms window)
+*   tau_m_chg   - slow memory charge time constant (s)
+*   tau_r2      - slow memory release time constant (s, 0.5-5 s window)
+*   w_fast      - fast stage optical weight
+*   w_slow      - slow memory tail optical weight
+*   fb_gain     - feedback loop gain multiplier (0 = open_feedback_loop mutation)
+*   cell_pol    - cell polarity (+1 normal, -1 invert_cell_polarity mutation)
+
+.subckt LA2A_CLOSED_LOOP in out sc_det v_fast v_slow
++  r_ser=68000 r_dark=1e7 r_on=2000 gamma=1.6
++  mode_limit=0 thresh_comp=0.30 thresh_lim=0.30
++  sc_gain_comp=2.8 sc_gain_lim=14.0 knee=0.05
++  tau_a=0.016 tau_r1=0.055 tau_m_chg=0.140 tau_r2=1.200
++  w_fast=0.68 w_slow=0.32
++  fb_gain=1.0 cell_pol=1.0
+
+* Series input resistor of the LA-2A T4B divider
+R_SER in out {r_ser}
+
+* Output feedback detector -> smooth soft-knee excess -> bounded EL drive [0, 1)
+B_SC sc_det 0 V = {tanh((mode_limit > 0.5 ? sc_gain_lim : sc_gain_comp) * 0.5 * ((fb_gain * sqrt(V(out)*V(out) + 1e-10) - (mode_limit > 0.5 ? thresh_lim : thresh_comp)) + sqrt(pow(fb_gain * sqrt(V(out)*V(out) + 1e-10) - (mode_limit > 0.5 ? thresh_lim : thresh_comp), 2) + knee*knee)))}
+
+* Fast EL/CdS optical memory state (smooth asymmetric RC via tanh blend)
+C_FAST v_fast 0 1u
+R_F_LEAK v_fast 0 1e12
+B_FAST 0 v_fast I = {1e-6 * (V(sc_det) - V(v_fast)) * (0.5*(1+tanh((V(sc_det)-V(v_fast))/0.005))/tau_a + 0.5*(1-tanh((V(sc_det)-V(v_fast))/0.005))/tau_r1)}
+
+* Slow CdS memory tail state (charged from v_fast, decays slowly over tau_r2)
+C_SLOW v_slow 0 1u
+R_S_LEAK v_slow 0 1e12
+B_SLOW 0 v_slow I = {1e-6 * (V(v_fast) - V(v_slow)) * (0.5*(1+tanh((V(v_fast)-V(v_slow))/0.005))/tau_m_chg + 0.5*(1-tanh((V(v_fast)-V(v_slow))/0.005))/tau_r2)}
+
+* Effective normalized illumination state (polarity-reversible for mutation test)
+B_SEFF s_eff 0 V = {max(0.0, min(1.0, cell_pol >= 0 ? (w_fast*V(v_fast) + w_slow*V(v_slow)) : (1.0 - (w_fast*V(v_fast) + w_slow*V(v_slow)))))}
+
+* T4B CdS photocell conductance shunt to ground
+B_CELL out 0 I = {V(out) * (1.0/r_dark + (1.0/r_on - 1.0/r_dark) * pow(V(s_eff), gamma))}
+
+.ends LA2A_CLOSED_LOOP

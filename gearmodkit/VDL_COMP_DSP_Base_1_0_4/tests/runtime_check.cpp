@@ -45,6 +45,11 @@ int main(){
   for(int j=0;j<500;++j){for(int i=0;i<128;++i){mainA[i]=mainB[i]=.001f;side[i]=1;}
    external.process(ia,1,128,p,is,1);internal.process(ib,1,128,p);}
   if(!(external.model.grDb()>10&&internal.model.grDb()<.001))++bad;
+  // loud external side-chain, bus disconnected for 1 s, reconnected with silence: the old audio must not duck the programme
+  {CompRuntime c;c.prepare(sr);float l[128],k[128];float* io[]{l};const float* s[]{k};
+   const auto run=[&](int blocks,bool ext,float level){double peak=0;for(int b=0;b<blocks;++b){std::fill(l,l+128,.01f);std::fill(k,k+128,level);
+     if(ext)c.process(io,1,128,p,s,1);else c.process(io,1,128,p);peak=std::max(peak,double(c.model.grDb()));}return peak;};
+   run(200,true,4.f);run(int(sr/128),false,0);if(run(4,true,0.f)>.001)++bad;}
 #endif
   // Bypass keeps envelope/path state alive: re-entry matches an always-running wet state.
   CompRuntime continuous,by;continuous.prepare(sr);by.prepare(sr);

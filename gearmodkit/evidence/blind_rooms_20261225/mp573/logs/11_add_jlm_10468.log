@@ -1,0 +1,3 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources add jlm_10468 sources/docs/jlm_neve.md --page 1 --note JLM Audio 10468 vs substitutes, 20 Hz THD, https://jlmaudio.com/Neve%20transformer%20info.htm --root MP573
+added jlm_10468 (file, sha=414c7e67) -> MP573/sources/manifest.tsv
+rc=0

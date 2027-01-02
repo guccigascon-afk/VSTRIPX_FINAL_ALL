@@ -1,0 +1,71 @@
+name: Kit Large-File Sync
+
+on:
+  pull_request:
+    branches: [feat/v1-kit-and-vstripx]
+    paths:
+      - 'gearmodkit/kit/templates/dk_rt/**'
+      - 'ops/kit_patches/*.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kit-largefile-sync-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Apply bounded Kit patches (if any)
+        run: |
+          python3 - << 'PY'
+          import glob, pathlib, re, subprocess, sys
+
+          patches = sorted(glob.glob('ops/kit_patches/*.patch'))
+          for p in patches:
+              text = pathlib.Path(p).read_text(encoding='utf-8')
+              targets = re.findall(r'^(?:\+\+\+ b/|--- a/)(.+)$', text, re.M)
+              if not targets:
+                  sys.exit(f'Empty or invalid patch: {p}')
+              for t in targets:
+                  if t == '/dev/null':
+                      continue
+                  if not t.startswith('gearmodkit/kit/') or '..' in pathlib.PurePosixPath(t).parts:
+                      sys.exit(f'Blocked path outside gearmodkit/kit/: {t}')
+              subprocess.check_call(['git', 'apply', '--check', p])
+              subprocess.check_call(['git', 'apply', p])
+              subprocess.check_call(['git', 'rm', p])
+          PY
+
+      - name: Rebuild runtime bundle and refresh MANIFEST
+        run: |
+          python3 -I gearmodkit/kit/tools/bundle_runtime.py --sync
+          python3 gearmodkit/kit/tools/gmk.py manifest --update
+          python3 gearmodkit/kit/tools/gmk.py manifest --check --verify-copies
+
+      - name: Commit synced files back to PR branch
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gearmodkit/kit/
+          git commit -m "chore(kit): auto-sync runtime bundle, large-file patches, and MANIFEST"
+          git push

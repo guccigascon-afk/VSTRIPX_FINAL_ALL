@@ -1,0 +1,8 @@
+BASE   test_s0_s1_hardening 0 1s None []
+SURVIVED test_hph_validator 0 50s if bad and set(named) & ship and not _has_valid_accept(f, ledger): []
+KILLED  test_hph_validator 1 49s if bad and set(named) & ship and ['FAIL  superseded/ is not read :: _diff_ref.txt (=> PASS)', 'FAIL  superseded/hph.txt of an older build: not read :: _diff_ref.txt (=> PASS)', 'FAIL  superseded/pluginval.txt of an older build: not read :: PASS Mutation score: 20/20']
+KILLED  test_hph_validator 1 49s if not os.path.isdir(d): continue ['FAIL  superseded/hph.txt FAILs on the plugin that ships: rc 1, named :: PASS Mutation scor', 'FAIL  superseded/pluginval.txt FAILs on the plugin that ships: rc 1, named :: utation scor', 'FAIL  superseded/wrapper.txt FAILs on the plugin that ships: rc 1, named ::  Mutation scor']
+KILLED  test_hph_validator 1 49s if n and net_sha and n == net_sha[:8] for w ['FAIL  ... of an older netlist: silent ::  source/ModelData.h@MAIN: PASS 4 constants checke']
+SURVIVED test_s0_s1_hardening 0 1s         if b and '.' in a: return None         return float(f"{a}{'.' + b i []
+SURVIVED test_s0_s1_hardening 0 1s if hashlib.sha256(data).hexdigest() != want: []
+KILLED  test_anchor_specs 1 58s round(x + 2.218, 1) ['FAIL  dBV is 2.2 dB above dBu; plain dB with its reference']

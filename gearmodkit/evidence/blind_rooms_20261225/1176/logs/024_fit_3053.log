@@ -1,0 +1,18 @@
+$ python3 -I ../kit/gear-mod-kit/kit/tools/fit_curve.py bjt dl/2n3053.csv --name 2N3053 --src ds_rca_2n3053 --verify-spice
+* gmk: UNVERIFIED src=ds_rca_2n3053 fit_range=Vbe[0.6418,0.8039]V max_err=3.95%
+.MODEL 2N3053 NPN (IS=3.2991577e-13 BF=1999.9999 VAF=100 IKF=0.24266242 NF=0.98 RB=0.05 RE=1.377283 ISE=1.6049623e-13 NE=1.1730114)
+
+# ngspice verification: 2N3053 (bjt, 9 points)
+Point                     Datasheet      ngspice        Delta     Rel%   hFE_ds   hFE_sp  hFE_Rel%
+Vbe=0.6418,Vce=10        1.4687e-02   1.4934e-02  +2.4659e-04    1.68%    113.3    113.3     0.06%
+Vbe=0.6665,Vce=10        2.4688e-02   2.3714e-02  -9.7419e-04    3.95%    118.9    118.6     0.24%
+Vbe=0.6938,Vce=10        3.4688e-02   3.5358e-02  +6.7025e-04    1.93%    121.6    122.0     0.30%
+Vbe=0.7142,Vce=10        4.4687e-02   4.5047e-02  +3.5992e-04    0.81%    123.1    123.3     0.09%
+Vbe=0.7334,Vce=10        5.4688e-02   5.4748e-02  +5.9735e-05    0.11%    123.6    123.7     0.06%
+Vbe=0.7519,Vce=10        6.4687e-02   6.4518e-02  -1.6874e-04    0.26%    123.8    123.7     0.08%
+Vbe=0.7711,Vce=10        7.4688e-02   7.5014e-02  +3.2573e-04    0.44%    123.4    123.2     0.17%
+Vbe=0.7891,Vce=10        8.4687e-02   8.5124e-02  +4.3690e-04    0.52%    122.7    122.5     0.13%
+Vbe=0.8039,Vce=10        9.4687e-02   9.3602e-02  -1.0847e-03    1.15%    121.6    121.8     0.12%
+# max_rel_err = 3.95% | median_rel_err = 0.81%
+# hFE: max_rel_err = 0.30% | median_rel_err = 0.12%
+rc=0

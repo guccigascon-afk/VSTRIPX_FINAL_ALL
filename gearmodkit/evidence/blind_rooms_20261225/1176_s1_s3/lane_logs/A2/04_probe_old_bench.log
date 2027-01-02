@@ -1,0 +1,8 @@
+$ /home/claude/lanes/log_A2/probe.sh TS500 f83=t83_pipe.txt f83b=t83_flat.txt f134=t134.txt
+# 2026-12-25T09:17:11Z HEAD 361d2d4 dirty: 
+--- anchor specs 
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

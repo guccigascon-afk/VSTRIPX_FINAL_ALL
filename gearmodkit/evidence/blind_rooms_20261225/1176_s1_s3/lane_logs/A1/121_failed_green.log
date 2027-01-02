@@ -1,0 +1,52 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py failed
+HEAD 41e5831 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+failed: a result that says it failed, at any depth and in any type, is no opened page even with a text beside it; its good neighbours still are
+  PASS  NEG statusCode "403"
+  PASS  NEG statusCode "403", URL named
+  PASS  NEG statusCode "403 Forbidden"
+  PASS  NEG statusCode "403 Forbidden", URL named
+  PASS  NEG statusCode 0
+  PASS  NEG statusCode 0, URL named
+  PASS  NEG success false beside the text
+  PASS  NEG success false beside the text, URL named
+  PASS  NEG success "false"
+  PASS  NEG success "false", URL named
+  PASS  NEG success false above the text
+  PASS  NEG success false above the text, URL named
+  PASS  NEG success false two levels up
+  PASS  NEG success false two levels up, URL named
+  PASS  NEG status "error"
+  PASS  NEG status "error", URL named
+  PASS  NEG status "failed" above
+  PASS  NEG status "failed" above, URL named
+  PASS  NEG status "blocked"
+  PASS  NEG status "blocked", URL named
+  PASS  NEG error beside the text
+  PASS  NEG error beside the text, URL named
+  PASS  NEG error above the text
+  PASS  NEG error above the text, URL named
+  PASS  NEG metadata.error
+  PASS  NEG metadata.error, URL named
+  PASS  NEG crawl.httpStatusCode "500"
+  PASS  NEG crawl.httpStatusCode "500", URL named
+  PASS  NEG response.status 403
+  PASS  NEG response.status 403, URL named
+  PASS  NEG isError of an MCP result
+  PASS  NEG isError of an MCP result, URL named
+  PASS  NEG an MCP text under a failed status
+  PASS  NEG an MCP text under a failed status, URL named
+  PASS  NEG errors with no URL next to it: which page failed is unknown
+  PASS  NEG errors with no URL next to it: which page failed is unknown, URL named
+  PASS  NEG its own URL among the errors
+  PASS  NEG its own URL among the errors, URL named
+  PASS  NEG errors on the page itself
+  PASS  NEG errors on the page itself, URL named
+  PASS  a list where one page failed: the good one is logged, the other named, rc 1
+  PASS  an error with its own URL next to a good page: the good one is logged, the other named, rc 1
+  PASS  statusCode "200": opened
+  PASS  status "completed", error null, errors []: opened
+  PASS  Apify web-fetch as saved: JSON inside JSON, a line behind it
+  PASS  NEG Apify, the page itself answered 404
+  PASS  NEG Apify, sent on to a login page
+=> PASS (0 failed)
+rc=0

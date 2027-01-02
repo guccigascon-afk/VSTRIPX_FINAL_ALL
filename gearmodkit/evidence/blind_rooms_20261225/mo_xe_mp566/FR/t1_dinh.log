@@ -1,0 +1,28 @@
+C8//R22 droop is taken from fr_tung_phan_tu.log at 20/30 kHz (-1,2x/-2,4x MID), the points between are interpolated by the same 1-pole law
+
+source 50 ohm in that test: L_leak 31 mH at the secondary = 748 uH at the primary, C 1573 pF, misfit 0.000
+  check 27k only (JLM: usable)                               peak +1.19 dB at 17118 Hz, 25 kHz -0.30
+  check 21k + 800p, no load (chrissugar: best square wave)   peak +0.00 dB at 1000 Hz, 25 kHz -2.14
+  check no load (chrissugar: large overshoot)                peak +1.75 dB at 17312 Hz, 25 kHz -0.26
+  check OEP sheet 25k load                                   peak +0.00 dB at 1000 Hz, 25 kHz -10.37
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source   0: T1 5k:+0.33 10k:+1.43 15k:+3.36 20k:+5.48 25k:+4.33 30k:+0.19  | with C8 +0.23 +1.07 +2.60 +4.21 +2.50 -2.24
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source  50: T1 5k:+0.16 10k:+0.64 15k:+1.17 20k:+1.02 25k:-0.48 30k:-2.94  | with C8 +0.06 +0.28 +0.41 -0.25 -2.31 -5.37
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source 150: T1 5k:-0.34 10k:-1.17 15k:-2.35 20k:-3.85 25k:-5.55 30k:-7.32  | with C8 -0.44 -1.53 -3.11 -5.12 -7.38 -9.75
+
+source 150 ohm in that test: L_leak 71 mH at the secondary = 1719 uH at the primary, C 620 pF, misfit 0.000
+  check 27k only (JLM: usable)                               peak +1.13 dB at 18925 Hz, 25 kHz +0.46
+  check 21k + 800p, no load (chrissugar: best square wave)   peak +0.00 dB at 1000 Hz, 25 kHz -2.91
+  check no load (chrissugar: large overshoot)                peak +2.91 dB at 20083 Hz, 25 kHz +1.80
+  check OEP sheet 25k load                                   peak +0.00 dB at 1000 Hz, 25 kHz -3.82
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source   0: T1 5k:+0.35 10k:+1.49 15k:+3.58 20k:+6.69 25k:+7.30 30k:+2.60  | with C8 +0.25 +1.13 +2.82 +5.42 +5.47 +0.17
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source  50: T1 5k:+0.28 10k:+1.19 15k:+2.74 20k:+4.51 25k:+4.35 30k:+1.22  | with C8 +0.18 +0.83 +1.98 +3.24 +2.52 -1.21
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source 150: T1 5k:+0.12 10k:+0.55 15k:+1.16 20k:+1.42 25k:+0.60 30k:-1.40  | with C8 +0.02 +0.19 +0.40 +0.15 -1.23 -3.83
+
+source 200 ohm in that test: L_leak 97 mH at the secondary = 2340 uH at the primary, C 417 pF, misfit 0.000
+  check 27k only (JLM: usable)                               peak +0.94 dB at 19535 Hz, 25 kHz +0.53
+  check 21k + 800p, no load (chrissugar: best square wave)   peak +0.00 dB at 1000 Hz, 25 kHz -3.41
+  check no load (chrissugar: large overshoot)                peak +3.79 dB at 21954 Hz, 25 kHz +3.29
+  check OEP sheet 25k load                                   peak +0.00 dB at 1000 Hz, 25 kHz -1.97
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source   0: T1 5k:+0.34 10k:+1.37 15k:+3.21 20k:+5.84 25k:+6.95 30k:+3.34  | with C8 +0.24 +1.01 +2.45 +4.57 +5.12 +0.91
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source  50: T1 5k:+0.28 10k:+1.15 15k:+2.62 20k:+4.44 25k:+4.91 30k:+2.30  | with C8 +0.18 +0.79 +1.86 +3.17 +3.08 -0.13
+  MP566 load (R8 180k, P1 100k, R7 180k + C2 100p), source 150: T1 5k:+0.16 10k:+0.69 15k:+1.54 20k:+2.30 25k:+2.07 30k:+0.30  | with C8 +0.06 +0.33 +0.78 +1.03 +0.24 -2.13

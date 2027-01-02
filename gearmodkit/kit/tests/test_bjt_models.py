@@ -58,7 +58,7 @@ if ng:
                 fails.append(f"missing curve file: {csv_p}")
                 continue
             r = subprocess.run(
-                [sys.executable, "-I", FIT_CURVE, "verify", LIB, model, csv_p, "--kind", "bjt", "--pol", "N", "--max-err", max_err],
+                [sys.executable, "-I", FIT_CURVE, "verify", LIB, model, csv_p, "--kind", "bjt", "--pol", "N", "--max-err", max_err, "--out", os.path.join(td, f"curve_{model}.txt")],
                 capture_output=True, text=True, cwd=td, timeout=60,
             )
             if r.returncode != 0:

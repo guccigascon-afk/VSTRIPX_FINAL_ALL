@@ -21,7 +21,8 @@ struct Curve {
         return lo;
     }
     double f(double u) const noexcept {
-        if(u<=x[0])return y[0];if(u>=x[kNodes-1])return y[kNodes-1];
+        if(u<=x[0])return y[0];
+        if(u>=x[kNodes-1])return y[kNodes-1];
         int i=segment(u);return y[i]+(u-x[i])*(y[i+1]-y[i])/(x[i+1]-x[i]);
     }
     double F1(double u) const noexcept {

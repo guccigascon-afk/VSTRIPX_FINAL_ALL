@@ -1,0 +1,7 @@
+KILLED D1 anchor not moved off the ends: test_d4_rt_pot_ydc rc=1 62s AssertionError: 5M pot 0.000 -> 0.6: setPotsRt 0.000000 fresh 0.535714 FAIL
+KILLED D2 no way back to the real pots: test_d4_rt_pot_ydc rc=1 57s AssertionError: 5M pot 0.000 -> 0.6: setPotsRt 0.535714 fresh 0.535714 ok
+SURVIVED D3 fails not counted: 
+KILLED D4 no check in partition: test_d4_rt_pot_ydc rc=1 50s AssertionError:   cut N16: loaded by a copy of its downstream input network (P17 R_OUT C1; |Zin 1k| 9758.68 oh
+KILLED G1 FAILED of the whole file not read: test_hph_validator rc=1 127s FAIL  superseded/pluginval.txt FAILs on the plugin that ships: rc 1, named :: utation score: 20/20 ; FAIL  pluginval under another name: still found, rc 1 :: utate PASS Mutation score: 20/20 ; FAIL  pluginval FAILED behind a passi
+KILLED G2 crash rc list: test_hph_validator rc=1 127s FAIL  crash: a measured failure, rc 1 :: tate PASS Mutation score: 20/20 ; FAIL  crash without compares line: a measured failure, rc 1 :: tate PASS Mutation score: 20/20
+KILLED G3 last line kept: test_hph_validator rc=1 136s FAIL  cut inside a number, as hph_check.py writes it: not blocked :: xt (=> PASS)

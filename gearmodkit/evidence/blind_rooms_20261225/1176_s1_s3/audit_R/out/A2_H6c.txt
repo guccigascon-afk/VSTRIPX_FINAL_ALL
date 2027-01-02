@@ -1,0 +1,19 @@
+hand_other_names             lvs rc 0 => PASS lvs
+RC, all nets named in drawing lvs rc 1 FAIL lvs: both files hold the same rows, nets named alike: a copy, no second reading
+.. other row order           lvs rc 1 FAIL lvs: both files hold the same rows, nets named alike: a copy, no second reading
+.. value 10K vs 10k          lvs rc 0 => PASS lvs
+.. pins swapped              lvs rc 0 => PASS lvs
+read2 first, hand second     lvs rc 0 => PASS lvs
+hand first, read2 second     lvs rc 0 => PASS lvs
+hand quoting read2 in a note lvs rc 0 => PASS lvs
+eye dot            rc 0 as answered PASS read2 | 9 parts (0 by eye), 6 nets -> q.net
+eye skip why       rc 0 as answered PASS read2 | 9 parts (0 by eye), 7 nets -> q.net
+eye skip no why    rc 0 other PASS read2 | 9 parts (0 by eye), 7 nets -> q.net
+eye dot elsewhere  rc 1 other FAIL read2 | 9 parts (0 by eye), 7 nets -> q.net | 1 EYE point(s), draft rows in q.net.eye
+eye ? as drafted   rc 1 other FAIL read2: q.txt: not completed, or a pin without a place P:X,Y: ? 1:400.0,75.0  # joined: dot P:X,Y; not: skip P:X,Y why
+gnd triangle at a crossing     rc 0 RIGHT(not joined) NOTE page 1: 1 crossing(s) without a dot, not joined / PASS read2 | 7 parts (0 by eye), 6 nets -> w.net
+testpad ring away              rc 0 RIGHT(not joined) PASS read2 | 7 parts (0 by eye), 6 nets -> w.net
+3 mm circle around crossing    rc 1 RIGHT(not joined) EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:350.0,130.0 / FAIL read2 | 7 parts (0 by eye), 6 nets -> w.net | 1 EYE point(s), draft rows in w.net.eye
+arrow port on crossing         rc 1 RIGHT(not joined) EYE page 1: 1 crossing(s) with a shape that is no round dot: joined? 1:350.0,130.0 / FAIL read2 | 7 parts (0 by eye), 6 nets -> w.net | 1 EYE point(s), draft rows in w.net.eye
+big circle r=8                 rc 0 RIGHT(not joined) NOTE page 1: 1 crossing(s) without a dot, not joined / PASS read2 | 7 parts (0 by eye), 6 nets -> w.net
+dot off by 1pt                 rc 0 RIGHT(not joined) NOTE page 1: 1 crossing(s) without a dot, not joined / PASS read2 | 7 parts (0 by eye), 6 nets -> w.net

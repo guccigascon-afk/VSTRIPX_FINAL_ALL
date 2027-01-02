@@ -1,0 +1,105 @@
+ok   #1 clean first run: first rc=0 rerun rc=0 gate rc=0 want=pass | 
+ok   #2 delta 1.04: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix the plugin and build aga
+ok   #3 timeout: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc -9)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph did not finish in 1 s
+   |FAIL hph ended with rc -9
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+ok   #4 uncounted: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #5 uncounted + RT FAIL: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #6 older than source: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc 0)
+   |# hph compares the left channel only (block size, reset)
+   |# heap calls inside process(): same thread 0, other threads 0 (1 calls watched)
+   |FAIL MP566.vst3 is older than source/DspCore.h (file times): build it again
+   |=> FAIL (1)
+ok   #7 older than source, plugin name with a SPACE: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate TGL 1176.vst3 (rc 0)
+   |# hph compares the left channel only (block size, reset)
+   |# heap calls inside process(): same thread 0, other threads 0 (1 calls watched)
+   |FAIL TGL 1176.vst3 is older than source/DspCore.h (file times): build it again
+   |=> FAIL (1)
+ok   #8 timeout, name with a space: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #9 hph not a program: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #10 hph cannot load GLIBC (rc 1, no output): first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc 1)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc 1: hph: /lib/x86_64-linux-gnu/libc.so.6: version GLIBC_2.39 not found
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (2)
+ok   #11 hph shared library missing (rc 127, no output): first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc 127)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc 127: hph: error while loading shared libraries: libasound.so.2: cannot open shared object file
+   |FAIL hph ended with rc 127
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+ok   #12 killed from outside SIGKILL (OOM) no output: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc -9)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc -9: 
+   |FAIL hph ended with rc -9
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+ok   #13 killed from outside SIGTERM mid report: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+   |# hph validate MP566.vst3 (rc -15)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc -15: 
+   |FAIL hph ended with rc -15
+   |FAIL holds 0 whole hph report(s), expected 1
+   |FAIL block-size difference missing (limit 0.0001; the [PASS] of hph does not judge it)
+   |FAIL post-reset difference missing (limit 1e-05; the [PASS] of hph does not judge it)
+   |FAIL NaN/Inf line missing
+   |FAIL real-time line missing
+   |FAIL heap calls inside process() were not counted (Linux and gcc needed)
+   |=> FAIL (8)
+ok   #14 crash mid report SIGSEGV: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (hph ended with rc -11): superseded/ is for older builds; fix the plugin and build again
+ok   #15 cut output rc 0: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #16 cut mid number: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #17 cut mid number b: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #18 empty output rc 0: first rc=1 rerun rc=0 gate rc=0 want=pass | 
+ok   #19 BADBLK cut: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix the plugin and build aga
+ok   #20 BADBLK uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix the plugin and build aga
+ok   #21 RT thread violation uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (3 thread violation(s)): superseded/ is for older builds; fix the plugin and build again
+ok   #22 RT FAIL + Ports FAIL uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (hph [FAIL]: Ports, Real-Time Safety): superseded/ is for older builds; fix the plugin and build again
+ok   #23 heap in process: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (2 heap call(s) on the audio thread inside process()): superseded/ is for older builds; fix the plugin and build again
+ok   #24 Bypass FAIL: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (hph [FAIL]: Bypass & Smoothing): superseded/ is for older builds; fix the plugin and build again
+ok   #25 NaN 3: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (NaNs: 3, Infs: 0, Subnormals: 0): superseded/ is for older builds; fix the plugin and build again
+ok   #26 bad then clean run appended: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix the plugin and build aga
+ok   #27 clean then clean appended: first rc=0 rerun rc=0 gate rc=0 want=pass | 
+DIFF #28 hph cannot load the plugin, said on stdout: first rc=1 rerun rc=0 gate rc=0 want=BLOCK | 
+   |# hph validate MP566.vst3 (rc 1)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (1)
+ok   #29 pluginval FAILED after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (!!! Test 3 failed: x): superseded/ is for older builds; fix the plugin and build again
+ok   #30 wrapper FAIL line after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL the plugin is not the engine: gain +0.5 dB): superseded/ is for older builds; fix the plugin and build again
+ok   #31 wrapper FAIL "missing" after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL parameter "Drive" missing in the plugin): superseded/ is for older builds; fix the plugin and build again
+ok   #32 wrapper bare => FAIL after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL): superseded/ is for older builds; fix the plugin and build again
+DIFF #33 pluginval timeout/crash text after: first rc=0 rerun rc=0 gate rc=0 want=BLOCK | 
+DIFF #34 hph report cut (no => line), then pluginval FAILED: gate rc=0 want=BLOCK | 
+ok   #35 pluginval FAILED, then hph report cut: gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/x.txt was made on the plugin that ships (!!! Test 3 failed: x): superseded/ is for older builds; fix the plugin and build again
+DIFF #36 hph report whole but => PASS line lost, then pluginval FAILED: gate rc=0 want=BLOCK | 
+DIFF #37 hph bad and cut (no =>), then a clean report: gate rc=0 want=BLOCK | 
+ok   #38 hph bad, whole, then a clean report: gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/x.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix th
+ok   #39 hph clean, then bad: gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/x.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix th
+DIFF #40 output ends right after the bad number, whole line: gate rc=0 want=BLOCK | 
+DIFF #41 same, delta 1.04 and then hph was killed (rc -15): gate rc=0 want=BLOCK | 
+ok   #42 killed by -15 after delta 1.04 and more lines: gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/x.txt was made on the plugin that ships (block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix th
+DIFF #43 hph rc 101 (Rust panic), no output: gate rc=0 want=? | 
+DIFF #44 hph rc 101 after a complete good report: gate rc=0 want=? | 
+Traceback (most recent call last):
+  File "/home/claude/scratchV/t/hph_attack2.py", line 89, in <module>
+    raw('SIGTRAP -5','?',lambda f:f(REAL,HPH=sh('p5',"kill -5 $$")))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/scratchV/t/hph_attack2.py", line 72, in raw
+    t=text(tool); S=P+'/evidence/superseded/x.txt'; os.makedirs(os.path.dirname(S),exist_ok=True); open(S,'w').write(t); open(P+'/evidence/hph.txt','w').write(tool(REAL))
+  File "/home/claude/scratchV/t/hph_attack2.py", line 89, in <lambda>
+    raw('SIGTRAP -5','?',lambda f:f(REAL,HPH=sh('p5',"kill -5 $$")))
+                                             ~~^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/scratchV/t/hph_attack2.py", line 8, in sh
+    def sh(name,s): p=T+'/'+name; open(p,'w').write('#!/bin/sh\n'+s+'\n'); os.chmod(p,0o755); return p
+                                  ~~~~^^^^^^^
+IsADirectoryError: [Errno 21] Is a directory: '/home/claude/scratchV/tmpr0bbriq8/p5'

@@ -1,0 +1,41 @@
+* MP573DK Output Stage: T2_SAT (Carnhill VTB1148/VTB1847 1:1.7) + VBBE Supply Rail
+* Repo-grounded parameters (gearmodkit/evidence/table_engine_20261217/mp573_map.tsv):
+*   VP       = 24.0 V      (MP573 rev2.1 setup guide step 3: V+ vs TP2 ~ 24.0 V)
+*   I_DC     = 0.06383 A   (2N6488 Class-A bias, 3.00 V on R47 = 47 ohm)
+*   T2_LM    = 1.32 H      (0.33 H per half primary, 4 half-windings in series)
+*   T2_DCR_P = 16.0 ohm    (8 + 8 ohm series primary, Woods 2019 Table 3 VTB1148)
+*   T2_DCR_S = 42.0 ohm    (21 + 21 ohm series secondary, Woods 2019 Table 3 VTB1148)
+*   T2_SAT   = 0.0288539   (LS flux scale Wb, kit CORE sinh saturation fit @ 50 Hz +20 dBu)
+*   N_RATIO  = 1.7         (Carnhill 1:1.7 output transformer turns ratio)
+*   R_LOAD   = 24000 ohm   (differential line input load proxy, mp573_map.tsv)
+* Note on VBBE naming: in kit BJT cards (dk_engine.py), VBBE is B-E reverse breakdown
+* (6 V on 2N6488, 8 V on BC550C). Here node `vbbe` denotes the 24 V Class-A rail
+* feeding the T2 primary through supply impedance R_SUP and bulk cap C_BULK.
+
+.SUBCKT MP573_T2_SAT_VBBE drv out vbbe
++ PARAMS: VP=24.0 I_DC=0.06383 LM=1.32 LS=0.0288539
++         R_DCRP=16.0 R_DCRS=42.0 N_RATIO=1.7 R_LOAD=24000.0
++         R_SUP=15.0 C_BULK=220u NL_EN=1.0 ASYM_SIGN=1.0
+
+* Supply rail impedance and bulk decoupling (node vbbe = dynamic 24 V rail)
+V_SUP v_sup 0 DC {VP}
+R_SUP_INT v_sup vbbe {R_SUP + 1e-9}
+C_BULK_INT vbbe 0 {C_BULK}
+B_SUP_LOAD vbbe 0 I = {I_DC} + (V(drv)-V(p_int))/{R_DCRP}
+
+* Primary winding DCR and linear magnetising inductance (AC flux = LM * I(L_M))
+R_PRI drv p_int {R_DCRP}
+L_M p_int vbbe {LM}
+
+* Exact dk_engine.py CORE nonlinear excess magnetising current with DC bias flux L0
+.PARAM L0_EFF = {ASYM_SIGN * LM * I_DC}
+B_CORE p_int vbbe I = {NL_EN * ( (LS/LM)*(sinh((LM*I(L_M) + L0_EFF)/LS) - sinh(L0_EFF/LS)) - cosh(L0_EFF/LS)*I(L_M) )}
+
+* Ideal 1:1.7 transformer coupling to secondary DCR and load
+E_SEC sec_int 0 p_int vbbe {N_RATIO}
+R_SEC sec_int sec_s {R_DCRS}
+V_SENSE sec_s out DC 0
+F_PRI p_int vbbe V_SENSE {N_RATIO}
+R_L out 0 {R_LOAD}
+
+.ENDS MP573_T2_SAT_VBBE

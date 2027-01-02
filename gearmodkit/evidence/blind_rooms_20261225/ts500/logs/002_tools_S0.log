@@ -1,0 +1,167 @@
+./gmk tools S0
+USE all Firecrawl MCP: Đọc trọn 1 trang thành markdown (scrape), tìm web
+    topic 101 soundskulptor: đủ 12 bài; mỗi lần đọc 1 credit, tìm 2 credit [thử 23/12/2026, số ở cột reason]
+    https://mcp.firecrawl.dev | service (server AGPL-3.0) (chỉ chạy, không chép) | MCP | Linux: connector của agent | Windows: connector của agent
+USE all gmk sources fetch: Đọc trang và PDF, lưu làm bằng chứng (web scraper của kit)
+    11/13 trang thử đọc được; groupdiy 403 và diyaudio chặn bot thì ghi BLOCKED [thử 23/12/2026, số ở cột reason]
+    kit/tools/gmk/sources.py | kit | command | Linux: python3 kit/tools/gmk.py sources fetch LỚP URL | Windows: python3 kit/tools/gmk.py sources fetch LỚP URL
+USE all Parallel Search MCP: Tìm web, trả đoạn trích đọc được ngay (web search)
+    1 câu hỏi 1073 THD: 10 trang, có số đo thật của Sound On Sound ngay trong đoạn trích [thử 23/12/2026, số ở cột reason]
+    https://search.parallel.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+USE all Playwright + Chromium: Mở trang cần JavaScript (rendered browser)
+    skills.sh 653 thành 4691 ký tự, MCP registry 437 thành 16058; không mở được trang đã từ chối [thử 23/12/2026, số ở cột reason]
+    https://github.com/microsoft/playwright-python | Apache-2.0 | python | Linux: pip install playwright && playwright install chromium | Windows: pip install playwright && playwright install chromium
+OPTION all Bright Data MCP: Đọc trang, tìm Bing/Google
+    topic 101 đủ 12 bài; tìm kiếm ra nhiều trang rác; không dùng để vượt trang đã từ chối [thử 23/12/2026, số ở cột reason]
+    https://mcp.brightdata.com/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+OPTION all Crawl4AI: Đọc trang ra markdown bằng trình duyệt (scraper)
+    2/2 trang: 21003 và 24996 ký tự markdown; có soát robots [thử 23/12/2026, số ở cột reason]
+    https://github.com/unclecode/crawl4ai | Apache-2.0 | python | Linux: pip install crawl4ai && crawl4ai-setup | Windows: pip install crawl4ai && crawl4ai-setup
+OPTION all dsh-rep-verify: Kiểm bằng chứng agent nộp
+    17/17 bằng chứng sai bị từ chối; chỉ là bộ kiểm [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    unknown | Apache-2.0 | command | Linux: unknown | Windows: unknown
+OPTION all DVC: Khóa file bằng chứng theo hash
+    báo file bị sửa; sha256sum 79/79 đủ dùng [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/iterative/dvc | Apache-2.0 | command | Linux: pip install dvc | Windows: pip install dvc
+OPTION all Glama MCP directory: Danh bạ MCP server (marketplace)
+    trang tìm đọc được bằng `sources fetch` [thử 23/12/2026, số ở cột reason]
+    https://glama.ai/mcp/servers | service | web | Linux: https://glama.ai/mcp/servers?query=spice | Windows: https://glama.ai/mcp/servers?query=spice
+OPTION all Jina Reader: Đọc 1 trang thành markdown, không cần tài khoản
+    review 5208 byte, topic 101 27419 byte; bản miễn phí có giới hạn tốc độ [thử 23/12/2026, số ở cột reason]
+    https://r.jina.ai | service (Apache-2.0 code) | command | Linux: curl https://r.jina.ai/URL | Windows: curl https://r.jina.ai/URL
+OPTION all MCP Registry: Danh bạ MCP server chính thức (marketplace)
+    API trả lời không cần khóa [thử 23/12/2026, số ở cột reason]
+    https://registry.modelcontextprotocol.io | MIT | web | Linux: https://registry.modelcontextprotocol.io/v0/servers?search=TỪ | Windows: https://registry.modelcontextprotocol.io/v0/servers?search=TỪ
+OPTION all monolith: Lưu trọn trang thành 1 file HTML
+    đã lưu trang ESP [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/Y2Z/monolith | 0BSD | command | Linux: cargo install monolith | Windows: cargo install monolith
+OPTION all shot-scraper: Chụp ảnh trang làm bằng chứng (screenshot)
+    đã chụp trang ESP [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/simonw/shot-scraper | Apache-2.0 | command | Linux: pip install shot-scraper | Windows: pip install shot-scraper
+OPTION all skills CLI (skills.sh): Kho skill cho mọi agent (marketplace)
+    đã mở trang tìm; đọc mã skill trước khi cài [thử 23/12/2026, số ở cột reason]
+    https://skills.sh | MIT | command | Linux: npx skills add OWNER/REPO | Windows: npx skills add OWNER/REPO
+OPTION all TinyFish MCP: Tìm web và đọc trang (web search, fetch)
+    tìm ra trang đo biến áp của JLM ở kết quả số 1; đọc review và trang JLM đủ, nhưng topic forum chỉ ra 1/12 bài [thử 23/12/2026, số ở cột reason]
+    https://agent.tinyfish.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+OPTION all trafilatura: Lấy phần bài viết, bỏ menu
+    review 4797 ký tự tốt; forum mất nhiều bài (1564 so với 7439) [thử 23/12/2026, số ở cột reason]
+    https://github.com/adbar/trafilatura | Apache-2.0 | python | Linux: pip install trafilatura | Windows: pip install trafilatura
+UNTRIED all Aegis: Bắt agent lấy số gốc và bằng chứng trước khi sửa
+    chưa thử [read only]
+    https://github.com/GanyuanRan/Aegis | MIT | skill | Linux: unknown | Windows: unknown
+UNTRIED all anthropics/skills: Skill pdf, xlsx, skill-creator cho Claude (marketplace)
+    chưa đo cho kit [read only]
+    https://github.com/anthropics/skills | unknown | skill | Linux: /plugin marketplace add anthropics/skills | Windows: /plugin marketplace add anthropics/skills
+UNTRIED all Apify MCP: Đọc trang và PDF lớn
+    đề xuất V4.2 báo: đọc PDF Carnhill 5.4 MB; bên mình chưa kiểm [gears docs/evidence_2026-12-23/checkpoint/proposal/512885c7-gmk_enhancement_proposal_v4_2.md]
+    https://mcp.apify.com | service | MCP | Linux: connector của agent | Windows: connector của agent
+UNTRIED all Brave Search MCP: Tìm web (web search)
+    chưa thử; cần khóa [read only]
+    https://github.com/brave/brave-search-mcp-server | MIT | MCP | Linux: cần khóa | Windows: cần khóa
+UNTRIED all browser-use MCP: Agent điều khiển trình duyệt thật (bấm, gõ, cuộn)
+    chưa thử; dùng khi trang cần thao tác [read only]
+    https://github.com/browser-use/browser-use | MIT | MCP | Linux: pip install browser-use | Windows: pip install browser-use
+UNTRIED all Canny: Chặn agent báo xong khi chưa có bằng chứng
+    chưa thử; cần node 22 [read only]
+    https://github.com/qkal/Canny | MIT | plugin | Linux: unknown | Windows: unknown
+UNTRIED all Claude plugin marketplace: Kho plugin cho Claude Code (marketplace)
+    kho chính thức, có sẵn trong Claude Code [read only]
+    https://github.com/anthropics/claude-plugins-official | Apache-2.0 | plugin | Linux: /plugin install TÊN@claude-plugins-official | Windows: /plugin install TÊN@claude-plugins-official
+UNTRIED all Codex plugin directory: Kho plugin và skill cho Codex (marketplace)
+    chưa thử [read only]
+    https://developers.openai.com/codex/plugins | service | plugin | Linux: codex /plugins | Windows: codex /plugins
+UNTRIED all curl_cffi: Tải trang với vân tay trình duyệt
+    không dùng để vượt trang đã từ chối [read only]
+    https://github.com/lexiforest/curl_cffi | MIT | python | Linux: pip install curl_cffi | Windows: pip install curl_cffi
+UNTRIED all ddgs: Tìm web không cần khóa (web search)
+    thử từ máy đám mây hỏng: 3/3 câu hỏi ra 0 kết quả; máy ở nhà chưa thử [thử 23/12/2026, số ở cột reason]
+    https://github.com/deedy5/ddgs | MIT | python | Linux: pip install ddgs | Windows: pip install ddgs
+UNTRIED all evidence-verify: Soát gói bằng chứng theo SHA-256
+    chưa thử; sha256sum đủ dùng [read only]
+    https://github.com/FiniumAI/evidence-verify | Apache-2.0 | command | Linux: unknown | Windows: unknown
+UNTRIED all Exa MCP: Tìm web theo nghĩa (web search)
+    chưa thử; có hạn mức miễn phí [read only]
+    https://mcp.exa.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+UNTRIED all free-search-api: Máy tìm kiếm tự dựng (web search)
+    chưa thử [read only]
+    https://github.com/Ethos6/free-search-api | MIT | python | Linux: unknown | Windows: unknown
+UNTRIED all Gemini CLI extensions: Kho extension cho Gemini CLI (marketplace)
+    chưa thử [read only]
+    https://geminicli.com/extensions/ | service | plugin | Linux: gemini extensions install URL | Windows: gemini extensions install URL
+UNTRIED all Hypothesis: Test ngẫu nhiên cho gmk.py
+    chưa thử [read only]
+    https://github.com/HypothesisWorks/hypothesis | MPL-2.0 | python | Linux: pip install hypothesis | Windows: pip install hypothesis
+UNTRIED all isnad: Chấm nguồn của từng khẳng định của agent
+    chưa thử [read only]
+    https://github.com/alizahidraja/isnad | Apache-2.0 | command | Linux: unknown | Windows: unknown
+UNTRIED all mcp-searxng: Cho agent gọi SearXNG
+    chưa thử; cần SearXNG trước [read only]
+    https://github.com/ihor-sokoliuk/mcp-searxng | MIT | MCP | Linux: npx -y mcp-searxng | Windows: npx -y mcp-searxng
+UNTRIED all mutmut: Cấy lỗi Python xem test có bắt
+    chưa thử [read only]
+    https://github.com/boxed/mutmut | BSD-3-Clause | python | Linux: pip install mutmut | Windows: pip install mutmut
+UNTRIED all nullius: Bắt agent dẫn bằng chứng
+    chưa thử [read only]
+    https://github.com/TejasViswa/nullius | MIT | skill | Linux: unknown | Windows: unknown
+UNTRIED all open-webSearch: Tìm web nhiều máy không cần khóa (web search)
+    chưa thử [read only]
+    https://github.com/Aas-ee/open-webSearch | Apache-2.0 | MCP | Linux: npx open-websearch | Windows: npx open-websearch
+UNTRIED all openai/skills: Skill cho Codex (marketplace)
+    chưa thử [read only]
+    https://github.com/openai/skills | per skill | skill | Linux: npx skills add openai/skills | Windows: npx skills add openai/skills
+UNTRIED all Playwright MCP: Cho agent bất kỳ một trình duyệt tại máy
+    bản Python cùng lõi đã chạy; bản MCP chưa chạy riêng [read only]
+    https://github.com/microsoft/playwright-mcp | Apache-2.0 | MCP | Linux: npx @playwright/mcp@latest | Windows: npx @playwright/mcp@latest
+UNTRIED all Scrapling: Đọc trang, dò lại phần tử khi web đổi
+    cấm dùng chế độ vượt Cloudflare [read only]
+    https://github.com/D4Vinci/Scrapling | BSD-3-Clause | python | Linux: pip install scrapling | Windows: pip install scrapling
+UNTRIED all searxNcrawl: SearXNG và Crawl4AI gộp một server
+    chưa thử [read only]
+    https://github.com/DasDigitaleMomentum/searxNcrawl | MIT | MCP | Linux: unknown | Windows: unknown
+UNTRIED all SearXNG: Máy tìm kiếm tự dựng, không cần khóa (web search)
+    máy thử không có docker chạy; chạy trên máy ở nhà [read only]
+    https://github.com/searxng/searxng | AGPL-3.0 (chỉ chạy, không chép) | command | Linux: docker run -p 8888:8080 searxng/searxng | Windows: docker run -p 8888:8080 searxng/searxng
+UNTRIED all SingleFileZ: Lưu trọn trang thành 1 file
+    chưa thử [read only]
+    https://github.com/gildas-lormeau/SingleFileZ | AGPL-3.0 (chỉ chạy, không chép) | browser extension | Linux: unknown | Windows: unknown
+UNTRIED all superpowers: Skill TDD, debug, lập kế hoạch
+    có trong phiên này; chưa đo lợi ích cho kit [read only]
+    https://github.com/obra/superpowers | MIT | plugin | Linux: /plugin install superpowers@claude-plugins-official | Windows: /plugin install superpowers@claude-plugins-official
+UNTRIED all Tavily MCP: Tìm web (web search)
+    đề xuất V4.2 báo 1000 credit/tháng; chưa thử [read only]
+    https://mcp.tavily.com/mcp/ | service | MCP | Linux: cần khóa | Windows: cần khóa
+UNTRIED all trailofbits skills: Skill soát mã và test
+    chưa thử [read only]
+    https://github.com/trailofbits/skills | CC-BY-SA-4.0 | skill | Linux: /plugin marketplace add trailofbits/skills | Windows: /plugin marketplace add trailofbits/skills
+UNTRIED all wayback-downloader: Tải trang cũ từ Wayback
+    chưa thử; web.archive.org chặn máy đám mây [read only]
+    https://github.com/tigranbs/wayback-downloader | MIT | command | Linux: unknown | Windows: unknown
+UNTRIED all waybackpy: Tìm bản lưu của trang đã mất (Wayback)
+    thử từ máy đám mây hỏng: web.archive.org ngắt kết nối; máy ở nhà chưa thử [thử 23/12/2026, số ở cột reason]
+    https://github.com/akamhy/waybackpy | MIT | python | Linux: pip install waybackpy | Windows: pip install waybackpy
+UNTRIED all webcrawl: Tìm và đọc web tại máy
+    chưa thử; có giả vân tay TLS: không dùng để vượt chặn [read only]
+    https://github.com/brainfish-ai/webcrawl | MIT | command | Linux: npx webcrawl | Windows: npx webcrawl
+UNTRIED all yt-dlp: Lấy phụ đề video đo máy (transcript)
+    thử từ máy đám mây hỏng: YouTube đòi đăng nhập (429); máy ở nhà chưa thử, không dùng cookie [thử 23/12/2026, số ở cột reason]
+    https://github.com/yt-dlp/yt-dlp | Unlicense | python | Linux: pip install yt-dlp | Windows: pip install yt-dlp
+NO all abicheck: So ABI
+    không có việc trong kit [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/abicheck/abicheck | Apache-2.0 | command | Linux: unknown | Windows: unknown
+NO all Agent-Cockpit: Theo dõi agent
+    đọc, không cần [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://github.com/chutingyean/Agent-Cockpit | AGPL-3.0 (chỉ chạy, không chép) | desktop | Linux: unknown | Windows: unknown
+NO all Browserbase MCP: Trình duyệt đám mây
+    đọc: kho đã lưu trữ, cần khóa [read only]
+    https://github.com/browserbase/mcp-server-browserbase | Apache-2.0 | MCP | Linux: unknown | Windows: unknown
+NO all csr2-research-toolkit: Sổ bằng chứng
+    sửa kho mà không bị phát hiện [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/King-Jaeyong/csr2-research-toolkit | MIT | skill | Linux: unknown | Windows: unknown
+NO all evidence-ledger (jinxuansama): Sổ bằng chứng
+    tác giả yêu cầu không đưa mã cho Claude [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/jinxuansama/evidence-ledger | MIT | skill | Linux: unknown | Windows: unknown
+NO all factcircuit: Sổ khẳng định và bằng chứng
+    đọc: kit đã có ledger [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://github.com/superwesleyhys-ux/factcircuit | MIT | command | Linux: unknown | Windows: unknown
+rc=0

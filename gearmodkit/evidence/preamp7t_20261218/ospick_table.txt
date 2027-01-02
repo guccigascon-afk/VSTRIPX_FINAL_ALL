@@ -1,0 +1,6 @@
+# cmd: python3 -I ../../home/user/vstripx_final_all/gearmodkit/kit/tools/gmk.py os-pick /home/user/vstripx_final_all/gearmodkit/evidence/table_engine_20261217/preamp7t.net --models /home/user/vstripx_final_all/gearmodkit/kit/models/audio_std.lib --map /home/user/vstripx_final_all/gearmodkit/evidence/table_engine_20261217/preamp7t_map.tsv --gnd 0V,GND --in IN --out OUT --table auto --os-list 2 --save /tmp/op/os.txt
+# gmk 0.16.27 os-pick | netlist /home/user/vstripx_final_all/gearmodkit/evidence/table_engine_20261217/preamp7t.net sha256 11227413
+os-pick /home/user/vstripx_final_all/gearmodkit/evidence/table_engine_20261217/preamp7t.net: NMR limit 0 dB, host 48000 Hz, V/FS 1/1, levels [-18.0, 0.0] dBFS ([-18.79, -0.79] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set - | --linearize - (Oracle: full circuit)
+  2x: worst NMR   -33.8 dB @  12869 Hz (cymbal noise 5-16 kHz @ -0.79 dBu) | +6 dBFS stable | CPU 1.79 % | PASS
+=> os-pick: use --os 2 in dk bridge (lowest OS under the masking threshold on these signals; lone test sines not asked, see --strict)

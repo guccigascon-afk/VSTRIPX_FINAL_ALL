@@ -1,0 +1,19 @@
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+# Ví dụ (bỏ dấu # để dùng; dòng có # bị mọi tool bỏ qua):
+#R35	R35+RV1	ví dụ: hằng DSP = tổng hai ref (trimmer ở trị số danh định)	hãng
+#VP	-	ví dụ: rail đặt tên như node trong netlist; setup guide, test point	số đo hãng	24
+#T1_LM	-	ví dụ: Lm mỗi cuộn sơ cấp; datasheet không công bố, `ac --sens` cho dưới ngưỡng trong 20 Hz–20 kHz	PLACEHOLDER	5
+#T1_DCR_P	-	ví dụ: DCR mỗi cuộn sơ cấp, datasheet hãng	hãng	24
+#kRon	-	ví dụ: không phải linh kiện netlist (DG412 Ron fixture 25 ohm)	UNVERIFIED
+V+	-	edge pin 12 = +16 V (500-series rail) - D12 1N4004 0.80 V at 155 mA (mp566_manual p.2 idle current; card 1N4004); PTC1 L1 drop not counted	UNVERIFIED	15.2
+V-	-	edge pin 14 = -16 V + D13, as V+; test guide TP8 -3.8..-5 V needs V- about -15	UNVERIFIED	-15.2
+HV	-	U5 output at TP2, test guide p.1 step 3: around +225 V	hãng	225
+V48+	-	phantom rail; SW1 = HI (off) in every config	UNVERIFIED	48
+T1_LM	-	OEP A262A3E: +/-1.5 dB at 30 Hz with 600 ohm source and 25k load, primaries in series -> 2.58 H = 4 x 0.645 H; the sheet minimum is 0.125 H per winding at 1 kHz	UNVERIFIED	0.645
+T1_DCR_P	-	OEP A262A3E p.1: 20.6 ohm primaries total, 2 windings	hãng	10.3
+T1_DCR_S	-	OEP A262A3E p.1: 1143 ohm secondaries total, 2 windings	hãng	571.5
+T2_LM	-	EDCOR PCW page: < 1 dB at 20 Hz with 150 ohm source and load -> at least 2.0 H	UNVERIFIED	2.0
+T2_DCR_P	-	JPK (designer) forum topic 46: windings 106, 101, 102 ohm; which one is the primary is not said, mean 103	số đo hãng	103
+T2_DCR_S	-	JPK (designer) forum topic 46, mean of the three windings	số đo hãng	103
+T1_SAT	-	oep: farnell.com/datasheets/4001024.pdf and canford 23-053: < 1 % THD at 1 mW 30 Hz, primaries in series (600 ohm: 0 dBu); dk fit --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=25k"	UNVERIFIED	0.00444996
+T2_SAT	-	EDCOR PCW page: input maximum voltage 20 Vrms; read as 1 % THD at 20 Hz (GUESS, no distortion printed at that level); dk fit --xfmr T2 --spec "1% 28.24dBu 20Hz rs=150 rl=600"	UNVERIFIED	0.152267

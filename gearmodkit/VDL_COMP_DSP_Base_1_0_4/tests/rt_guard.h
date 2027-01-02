@@ -30,7 +30,8 @@ void* operator new(std::size_t n,std::align_val_t a){
 #else
     if(posix_memalign(&p,(size_t)a,n?n:1))p=nullptr;
 #endif
-    if(!p)throw std::bad_alloc();return p;
+    if(!p)throw std::bad_alloc();
+    return p;
 }
 void* operator new[](std::size_t n,std::align_val_t a){return ::operator new(n,a);}
 void* operator new(std::size_t n,std::align_val_t a,const std::nothrow_t&) noexcept {try{return ::operator new(n,a);}catch(...){return nullptr;}}

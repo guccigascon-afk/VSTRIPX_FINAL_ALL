@@ -1,0 +1,8 @@
+thuong rc 0 điểm 40 lệch tối đa % của thang y: 0.0016 k anchor x 260=1000: off by 0.00 % of the anchor span / check anchor y 300=0: off by 0.00 % of the anchor span / 40 points, x 10 to 1e+05, y -0.2918 to -0.1899 -> -
+manh rc 0 điểm 40 lệch tối đa % của thang y: 0.0016 k anchor x 260=1000: off by 0.00 % of the anchor span / check anchor y 300=0: off by 0.00 % of the anchor span / 40 points, x 10 to 1e+05, y -0.2918 to -0.1899 -> -
+net_dut rc 0 điểm 40 lệch tối đa % của thang y: 0.0016 k anchor x 260=1000: off by 0.00 % of the anchor span / check anchor y 300=0: off by 0.00 % of the anchor span / 40 points, x 10 to 1e+05, y -0.2918 to -0.1899 -> -
+ma_tran rc 0 điểm 40 lệch tối đa % của thang y: 0.0016 k anchor x 165=1000: off by 0.00 % of the anchor span / check anchor y 405=0: off by 0.00 % of the anchor span / 40 points, x 10 to 1e+05, y -0.2918 to -0.1899 -> -
+cropbox rc 0 điểm 40 lệch tối đa % của thang y: 0.0016 k anchor x 260=1000: off by 0.00 % of the anchor span / check anchor y 300=0: off by 0.00 % of the anchor span / 40 points, x 10 to 1e+05, y -0.2918 to -0.1899 -> -
+xoay lưới x [220.0, 260.0, 300.0, 340.0, 380.0] lưới y [60.0, 160.0, 260.0, 360.0, 460.0] #1 401 1.20 275.5 60.0 316.0 460.0
+xoay rc 0 điểm 40 lệch tối đa % của thang y: 59.979 check anchor x 300=1000: off by 0.00 % of the anchor span / check anchor y 260=0: off by 0.00 % of the anchor span / 40 points, x 260.9 to 417, y 1 to -1 -> -
+da_giac_to KHÔNG THẤY ĐƯỜNG rc 0 line points width x0 y0 x1 y1 (from the top left corner) / #1 5 0.30 60.0 220.0 460.0 380.0 / vertical x: 60.0 160.0 260.0 360.0 460.0 / horizontal y: 220.0 260.0 300.0 340.0 380.0 / numbers text@x,y:  / 

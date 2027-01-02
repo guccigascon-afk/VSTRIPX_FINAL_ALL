@@ -1,0 +1,9 @@
+# gmk 0.16.31 anchor | netlist REF.net sha256 195e83a8 | targets targets.tsv sha256 ab2139f4
+# dsp sha256 source/DspCore.h=a8876645 source/ModelData.h=05c62efa spice/models.lib=7913066a
+# cmd: gmk.py anchor netlist/REF.net --targets targets.tsv --root . --board MAIN --models spice/models.lib --map sync_map.tsv --gnd 0V --in IN --out OUT --set P1=0.6 --save tests/anchor_ref.txt
+=== FIT: 1 row(s) ===
+PASS T01  fr_db                meas=-17.38 target=-17.39 (+0.000 dB, tol ±0.5 dB) [forum:ref_bench] OUT/IN 1 kHz at P1=0.6
+=== HOLDOUT (never used for fit): 1 row(s) ===
+PASS T02  fr_db                meas=-17.38 target=-17.39 (+0.000 dB, tol ±0.5 dB) [forum:ref_bench] OUT/IN 100 Hz at P1=0.6
+Assumptions: load: unloaded (no --load or cond load= specified)
+=> PASS (fit=1, holdout=1, fails=0)

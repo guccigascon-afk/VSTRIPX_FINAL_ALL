@@ -1,0 +1,66 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py spice op netlist/UA1176LN_R1.net --models spice/models.lib --map sync_map.tsv --set R1A=0\,R1B=1\,R23=1\,SW9=LO\,R59=0.253 --in IN --out OUT --load OUT=600
+# gmk 0.16.31 spice op | netlist netlist/UA1176LN_R1.net sha256 6f7082dd | set R1A=0,R1B=1,R23=1,SW9=LO,R59=0.253 | models spice/models.lib 472656f4 | map sync_map.tsv | load OUT=600 | rs 0
+# OPEN (not modelled): -
+# models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED
+v(atw) = -1.244238142e+00
+v(brn) = 2.8230369075e+01
+v(c1r) = 1.0500364885e+00
+v(c9l) = -1.244222249e+00
+v(cr1a) = 4.2267587670e-01
+v(cr2a) = -1.556160278e+00
+v(cr3a) = -1.556160278e+00
+v(det) = -1.244238221e+00
+v(fbw) = 5.4437538676e-04
+v(grc) = -1.244235980e+00
+v(grey) = 4.0439314446e-03
+v(in) = 0.0000000000e+00
+v(out) = 0.0000000000e+00
+v(pfb) = 8.9925767025e-01
+v(pre) = 0.0000000000e+00
+v(q10e) = 1.6473396864e+01
+v(q14e) = 1.1720825625e+01
+v(q1d) = -3.023557224e-08
+v(q1g) = -1.244224986e+00
+v(q1s) = -1.389089957e-08
+v(q2b) = 1.0500364896e+00
+v(q2c) = 1.7162191993e+00
+v(q2e) = 5.8097626013e-01
+v(q2t) = 2.9048813004e-01
+v(q3c) = 1.2327857308e+01
+v(q3e) = 1.1396312726e+00
+v(q3t) = 1.0899711822e+00
+v(q4b) = 9.7904946431e-01
+v(q4c) = 4.3249531028e+00
+v(q4e) = 4.2399065850e-01
+v(q5b) = 3.3873429862e+00
+v(q6b) = 2.7834643773e+00
+v(q7b) = 4.5633783119e+00
+v(q7c) = 1.5006475538e+01
+v(q7e) = 3.9659907686e+00
+v(q8e) = 1.4326689953e+01
+v(q9b) = 3.4586190978e+00
+v(q9c) = 1.7160227576e+01
+v(q9e) = 2.8653197443e+00
+v(qb) = -1.243778761e+00
+v(qbn) = -1.786505700e+00
+v(r31r) = 4.2399065426e-01
+v(r33r) = 2.8230369059e+01
+v(r40b) = 1.5723673232e+00
+v(r49b) = 1.1956040067e+00
+v(r86t) = 8.1968731769e-01
+v(rlw) = -1.243819093e+00
+v(scin) = 0.0000000000e+00
+v(t1m) = 0.0000000000e+00
+v(t1p) = 0.0000000000e+00
+v(t1s) = -1.286072830e-11
+v(tap12) = 0.0000000000e+00
+v(tap20) = 0.0000000000e+00
+v(tap4) = 0.0000000000e+00
+v(tap8) = 0.0000000000e+00
+v(th12) = -3.715630663e+00
+v(th20) = -6.857815326e+00
+v(th4) = -1.557997199e+00
+v(th8) = -2.542548390e+00
+(9 more; --print X to select)
+# no voltage (part not modelled, so the node is not in the deck): SCB
+rc=0

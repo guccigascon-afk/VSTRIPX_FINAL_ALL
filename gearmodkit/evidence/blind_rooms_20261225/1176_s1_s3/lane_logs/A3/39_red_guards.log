@@ -1,0 +1,36 @@
+# 2026-12-25T09:38:24Z cwd=/home/claude/lanes/A3 HEAD=9d53052 dirty=6
+$ python3 -I gearmodkit/kit/tests/test_read2.py gearmodkit/kit/tools/gmk.py
+  ok   without pdfplumber: rc 3 and the pip command
+  ok   two pages: every part and net, rc 0
+  ok   lvs against the first netlist: match
+  ok   values from the BOM, kit format, name of the PDF and its sha256
+  ok   a crossing without a dot: not joined, counted
+  ok   crossing: a line across two wires, no dots
+  ok   crossing: the same, drawn in pieces that end on the crossing
+  ok   crossing: with a dot it is one net
+  ok   crossing on a page without any dot: rc 1, place named
+  ok   two pin numbers exchanged: the reading shows it
+  ok     and lvs FAILs
+  ok   a pin without a number: rc 1, U1a named, draft row with places
+  ok     the completed row settles it
+  ok   a scan: rc 1, says so
+  ok   a line through both plates of C1: rc 1, a cut row
+  ok     the cut row settles it
+  ok   a symbol without a ref, a ref that is not drawn: rc 1, both named
+  ok   a shape it does not know: rc 1, the ref and its wire ends
+  ok     the completed row settles it
+  ok   eye row refused: a net name in place of a place
+  ok   eye row refused: a row left as drafted
+  ok   eye row refused: a place without a wire
+  ok   eye row refused: skip without a reason
+  ok   a ref of the scope file is not asked for
+  ok   PNP, zener, box with names, test point, shifted refs, block of another page
+  ok   ground signs of two shapes are kept apart, and said
+  FAIL a --bom without refs (a netlist, say) is refused :: (1, 'EYE R symbol at 1:107.2,100.0 has no ref beside it\nEYE R symbol at 1:300.0,117.2 has no ref beside it\nEYE C symbol at 1:150.0,150.0 has no ref beside it\nEYE D symbol at 1:400.0,93.0 has no ref beside it\nEYE NPN symbol at 1:345.6,159.6 has no ref beside it\nEYE box symbol at 1:234.0,105.0 has no ref beside it\nEYE R symbol at 2:157.0,100.0 has no ref beside it\nFAIL read2 | 0 parts (0 by eye), 0 nets -> x.net | 7 EYE point(s), draft rows in x.net.eye\n')
+  FAIL rows completed in <out>.eye itself are not overwritten while a point is open :: (1, 'EYE C1: a line runs through both plates\nFAIL read2 | 6 parts (1 by eye), 5 nets -> k.net | 1 EYE point(s), draft rows in k.net.eye\n')
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+  ok   bad call ('none.pdf',): no traceback, rc not 0
+  ok   bad call ('a.csv',): no traceback, rc not 0
+  ok   bad call ('a.pdf',): no traceback, rc not 0
+FAIL: a --bom without refs (a netlist, say) is refused; rows completed in <out>.eye itself are not overwritten while a point is open
+rc=1

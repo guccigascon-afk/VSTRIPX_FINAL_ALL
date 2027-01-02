@@ -1,0 +1,11 @@
+# gmk spice gr, burst +10 dBu at 1 kHz after -40 dBu, 4:1, RV1=0.164, RV2=0; tau63 has the resolution of one period (1 ms)
+# commands: gmk.py spice gr <netlist> --models spice/models.lib --map sync_map.tsv --in IN --out OUT --set RV1=0.164,RV2=0,SW_R2A=LO,SW_R2B=LO,SW_R4A=HI,SW_R4B=HI --f 1000 --lo -40 --hi 10 <options below>
+# netlist netlist/SSL_GBUS_R4.net sha256 5c077e03
+# netlist netlist/SSL_GBUS_R4_AUTO.net sha256 d46b43ba
+R_ATK=820    (0.1 ms, 820R) --atk 0.2 --rel 0.4 | gr_ss -16.940 dB | tau63_atk 1.50 ms | tau63_rel  81.50 ms
+R_ATK=2.7k   (0.3 ms, 2K7)  --atk 0.2 --rel 0.4 | gr_ss -16.827 dB | tau63_atk 1.50 ms | tau63_rel  82.50 ms
+R_ATK=8.2k   (1 ms, 8K2)    --atk 0.2 --rel 0.4 | gr_ss -16.555 dB | tau63_atk 1.50 ms | tau63_rel  82.50 ms
+R_ATK=27k    (3 ms, 27K)    --atk 0.4 --rel 0.4 | gr_ss -15.871 dB | tau63_atk 4.50 ms | tau63_rel  79.50 ms
+R_REL=270k   (0.3 s, 270K)  --atk 0.2 --rel 0.8 | gr_ss -16.828 dB | tau63_atk 1.50 ms | tau63_rel 125.50 ms
+R_REL=1.2MEG (1.2 s, 1M2)   --atk 0.2 --rel 2.5 | gr_ss -17.857 dB | tau63_atk 1.50 ms | tau63_rel 564.50 ms
+Auto (SSL_GBUS_R4_AUTO.net) default window      | gr_ss -16.629 dB | tau63_atk 1.50 ms | tau63_rel  91.50 ms

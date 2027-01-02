@@ -1,0 +1,56 @@
+* Wave 9 Task W9-T1: Standalone Koren SPICE models for 12BH7A and 6AQ5A
+* Provenance: Primary RCA datasheets (12BH7-A Mar 1 1955; 6AQ5-A Nov 1958).
+* Note: audio_std.lib drop-in .MODEL lines are commented below each .SUBCKT.
+* GMK convention (verified in kit/templates/dk_rt/00_tube_kernel.h):
+*   TRIODE : Ip = (2 / KG1) * E1^EX
+*   PENTODE: Ip = (1 / KG1) * E1^EX * atan(Vp / KVB), Ig2 = (Vg2/MU + Vg1)^EX / KG2
+* Base SHA: 613a76aa9f7ec861f3ba0d277b7cf5d464b4fc3a
+
+* --- 12BH7A (Medium-Mu Twin Triode, single unit) ---
+* gmk: UNVERIFIED src=rca_12bh7a_1955 range="Va=250V,Vg=-10.5..-23V: 250/-10.5 Ia=11.68mA(11.5) gm=3079uS(3100) rp=5329(5300) mu=16.41(16.5); 250/-14 Ia=3.84mA(4.0); 250/-23 Ia=0.055mA(0.050); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 12BH7A TRIODE (MU=18.1157 EX=1.4533 KG1=1410.076 KP=95.5231 KVB=5000.0)
+* Pins: 1=Plate(P), 2=Grid(G), 3=Cathode(K)
+.SUBCKT 12BH7A P G K PARAMS: MU=18.1157 EX=1.4533 KG1=1410.076 KP=95.5231 KVB=5000.0
+E1  E1N 0 VALUE={ (V(P,K) > 0) ? ( (V(P,K)/KP) * ( (KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K))) > 30) ? (KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K)))) : log(1 + exp(KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K))))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(E1N) > 1e-30) ? ( (2.0/KG1) * pow(V(E1N), EX) ) : 0 }
+* RCA 1955 p.1 approx interelectrode capacitances (unit 1; unit 2 Ccp=0.4pF)
+CCG G K 3.2p
+CGP G P 2.6p
+CCP P K 0.5p
+RGP P K 1G
+RGK G K 100MEG
+.ENDS 12BH7A
+
+* --- 6AQ5A (Beam Power Pentode, Class A1 Pentode Mode) ---
+* gmk: UNVERIFIED src=rca_6aq5a_1958 range="250/250/-12.5 Ia=46.05mA(45) Ig2=4.47mA(4.5) gm=4277uS(4100) rp=55.8k(52k); 180/180/-8.5 Ia=27.42mA(29) Ig2=2.90mA(3.0) gm=3466uS(3700) rp=47.6k(58k); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 6AQ5A PENTODE (MU=11.1208 EX=1.6563 KG1=2190.601 KG2=10101.91 KP=25.2390 KVB=35.4970)
+* Pins: 1=Plate(P), 2=Screen(G2), 3=ControlGrid(G1), 4=Cathode(K)
+.SUBCKT 6AQ5A P G2 G1 K PARAMS: MU=11.1208 EX=1.6563 KG1=2190.601 KG2=10101.91 KP=25.2390 KVB=35.4970
+E1  E1N 0 VALUE={ (V(G2,K) > 1e-6) ? ( (V(G2,K)/KP) * ( (KP*(1/MU + V(G1,K)/V(G2,K)) > 30) ? (KP*(1/MU + V(G1,K)/V(G2,K))) : log(1 + exp(KP*(1/MU + V(G1,K)/V(G2,K)))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(G2,K) > 1e-6 && V(E1N) > 1e-30) ? ( (1.0/KG1) * pow(V(E1N), EX) * atan(V(P,K)/KVB) ) : 0 }
+BG2 G2 K I={ (V(G2,K) > 0 && (V(G2,K)/MU + V(G1,K)) > 1e-30) ? ( pow(V(G2,K)/MU + V(G1,K), EX) / KG2 ) : 0 }
+* RCA 1958 p.1 approx interelectrode capacitances
+CIN  G1 K 8.0p
+CGP  G1 P 0.4p
+COUT P  K 8.5p
+RGP  P  K 1G
+RG2  G2 K 1G
+RG1  G1 K 100MEG
+.ENDS 6AQ5A
+
+* --- 6AQ5A_TRIODE (Beam Power Tube, Triode-Connected: G2 tied to P) ---
+* gmk: UNVERIFIED src=rca_6aq5a_1958 range="Triode connection p.3 (Vg2=Vp): 250/-12.5 Ia=49.50mA(49.5) gm=4808uS(4800) rp=1973(1970) mu=9.49(9.5); cutoff 250/-37 Ia=0.50mA(0.50); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 6AQ5A_TRIODE TRIODE (MU=10.0453 EX=1.3484 KG1=1257.359 KP=50.1821 KVB=171.735)
+* Pins: 1=Plate+Screen(P), 2=ControlGrid(G1), 3=Cathode(K)
+.SUBCKT 6AQ5A_TRIODE P G1 K PARAMS: MU=10.0453 EX=1.3484 KG1=1257.359 KP=50.1821 KVB=171.735
+E1  E1N 0 VALUE={ (V(P,K) > 0) ? ( (V(P,K)/KP) * ( (KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K))) > 30) ? (KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K)))) : log(1 + exp(KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K))))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(E1N) > 1e-30) ? ( (2.0/KG1) * pow(V(E1N), EX) ) : 0 }
+CIN  G1 K 8.0p
+CGP  G1 P 0.4p
+COUT P  K 8.5p
+RGP  P  K 1G
+RG1  G1 K 100MEG
+.ENDS 6AQ5A_TRIODE

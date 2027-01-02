@@ -1,0 +1,6 @@
+# gmk 0.16.31 spice thd | netlist ../logs/swap_cr1.net sha256 06a0d2e5 | set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=0.3,R55=1,R56=1 | models spice/models.lib f38ea727 | map sync_map.tsv | load OUT=600 | rs 0
+# f 1000 Hz | in IN out OUT | 200 periods, last 10 analysed | OPEN: - | models not VERIFIED (source and fit range in the .lib): 2N3053 UNVERIFIED, 2N3391 UNVERIFIED, 2N3707 PROXY, 2N3707_LOW PROXY, 2N5457 UNVERIFIED, FDH333 UNVERIFIED, MBR0520L UNVERIFIED
+in_dbu,out_dbu,gain_db,h2,h3,h4,h5,h6,h7
+-24,9.047,33.047,-79.27,-80.72,-103.79,-83.83,-107.98,-87.39
+-15,14.825,29.825,-59.04,-65.70,-68.57,-70.99,-73.02,-74.71
+-8,15.252,23.252,-51.79,-58.81,-61.94,-64.32,-66.41,-68.10

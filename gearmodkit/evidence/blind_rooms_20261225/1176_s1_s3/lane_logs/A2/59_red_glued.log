@@ -1,0 +1,156 @@
+$ python3 -I gearmodkit/kit/tests/test_anchor_specs.py gearmodkit/kit/tools/gmk.py
+# 2026-12-25T09:50:25Z HEAD e1c22fe dirty:  M gearmodkit/kit/tests/test_anchor_specs.py 
+  PASS  no targets: S0 names each printed number
+  PASS  NEG prose, input impedance, EIN and the datasheet of a part are not asked for
+  PASS  anchor specs prints ready rows
+  PASS  every row names the source and quotes the line
+  PASS  the printed rows put into targets.tsv: nothing left to ask
+  PASS  NEG one end of the response removed: named again
+  PASS  a written reason settles it
+  PASS  NEG a skip without a reason does not
+  PASS  "20Hz to 20kHz (+0/-0.5dB)": the wider side is the tolerance
+  PASS  numbers on a saved page that is no source yet: S0 gives the command that makes it one
+  PASS  a table with | is read: response, first gain, end of a gain range, THD
+  PASS  the same numbers in a second source are asked for once
+  PASS  range then tolerance; gain with its own tolerance
+  PASS  range then tolerance; gain with its own tolerance: its own rows settle it
+  PASS  20,000 is twenty thousand
+  PASS  20,000 is twenty thousand: its own rows settle it
+  PASS  0,005 % and 0,5 dB are decimals
+  PASS  0,005 % and 0,5 dB are decimals: its own rows settle it
+  PASS  cps and kc
+  PASS  cps and kc: its own rows settle it
+  PASS  .3 without a zero and without dB
+  PASS  .3 without a zero and without dB: its own rows settle it
+  PASS  (+0dB / -1dB)
+  PASS  (+0dB / -1dB): its own rows settle it
+  PASS  a level at a frequency is that level, not 0 dB
+  PASS  a level at a frequency is that level, not 0 dB: its own rows settle it
+  PASS  -3 dB ends
+  PASS  -3 dB ends: its own rows settle it
+  PASS  two ranges, each its own tolerance
+  PASS  two ranges, each its own tolerance: its own rows settle it
+  PASS  response under a heading, wrapped
+  PASS  response under a heading, wrapped: its own rows settle it
+  PASS  .05 % is not 5 %; the level is at the output
+  PASS  .05 % is not 5 %; the level is at the output: its own rows settle it
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency
+  PASS  THD over a band: both ends; the meter bandwidth is no test frequency: its own rows settle it
+  PASS  THD at a printed input level
+  PASS  THD at a printed input level: its own rows settle it
+  PASS  headings above the values (web page)
+  PASS  headings above the values (web page): its own rows settle it
+  PASS  bold headings (web page)
+  PASS  bold headings (web page): its own rows settle it
+  PASS  the channels of one line and of the next line
+  PASS  the channels of one line and of the next line: its own rows settle it
+  PASS  a second setting on the next line
+  PASS  a second setting on the next line: its own rows settle it
+  PASS  the maximum gain among the lines under one label
+  PASS  the maximum gain among the lines under one label: its own rows settle it
+  PASS  two levels behind commas; clipping level
+  PASS  two levels behind commas; clipping level: its own rows settle it
+  PASS  gain ranges: the top, not the step, not the minus of a dash
+  PASS  gain ranges: the top, not the step, not the minus of a dash: its own rows settle it
+  PASS  gain and maximum output inside the lines Input and Output
+  PASS  gain and maximum output inside the lines Input and Output: its own rows settle it
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference
+  PASS  dBV is 2.2 dB above dBu; plain dB with its reference: its own rows settle it
+  PASS  a gain at a printed frequency
+  PASS  a gain at a printed frequency: its own rows settle it
+  PASS  the dB in the label; two frequencies for one level
+  PASS  the dB in the label; two frequencies for one level: its own rows settle it
+  PASS  gain tolerance in brackets; a lamp is no maximum
+  PASS  gain tolerance in brackets; a lamp is no maximum: its own rows settle it
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels
+  PASS  "label= value" with the bullets of a DTP font; the maker prints the THD of his levels: its own rows settle it
+  PASS  one space between label and value, a second column on the page
+  PASS  one space between label and value, a second column on the page: its own rows settle it
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance
+  PASS  a bullet is a line of its own; of two prints of one frequency the one with a tolerance: its own rows settle it
+  PASS  dot leaders
+  PASS  dot leaders: its own rows settle it
+  PASS  NEG noise, gain reduction, IMD, filters, meters
+  PASS  NEG noise, gain reduction, IMD, filters, meters: its own rows settle it
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose
+  PASS  NEG dates, serial and part numbers, addresses, pages, prices, prose: its own rows settle it
+  PASS  the note quotes the line as printed, with its own conditions only
+  PASS  one row for the maximum, none for the lamp
+  PASS  maximum output without a THD: 1 % carries ĐOÁN in the note column
+  PASS  S0 says it too
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level: +18.3 dBu (at 0.5% THD+N)
+  PASS  the maker's own THD is the target, no ĐOÁN: Maximum output level at 0.5 % THD: +18.3 dBu
+  PASS  the maker's own THD is the target, no ĐOÁN: Output of +18.3 dBm with no greater than 0.5% T.H.D.
+  PASS  a level in dB without its reference: read as dBu, ĐOÁN
+  PASS  a file that does not name the gear is said to be unread
+  PASS  the level of the wrapped cell belongs to the same percentage of that cell
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  `>` against `less than`: the readable one is drafted, the conflict names both sources
+  PASS  NEG the row does not come from the misprint
+  PASS  one document alone with `>`: drafted as a ceiling, marked ĐOÁN
+  PASS  NEG another percentage does not lend its level
+  PASS  two values: both shown with their sources, neither is a row yet
+  PASS  S0 names the conflict
+  PASS  NEG the lines as printed settle nothing
+  PASS  one of them chosen settles both
+  PASS  two tolerances for one response are a conflict too
+  PASS  NEG the same numbers, or a number only one of them prints: no conflict
+  PASS  a `!` is the bullet of the 2002 manual
+  PASS  a document of the machine without a number is named
+  PASS  a scan: rc 1, its name, its pages, the next command, no `0 number(s)` that looks like a result
+  PASS  S0 names the scan too
+  PASS  NEG the reason for one scan does not settle another of as many pages
+  PASS  a written reason settles it
+  PASS  --ocr reads the scan; its rows wait behind `# OCR ` for a look at the page
+  PASS  S0 asks for the numbers until the rows are taken
+  PASS  taken: settled
+  PASS  NEG the scan of a part, once read, gives no row and no complaint
+  PASS  a scan whose pages hold numbers but not the name of the machine: said, with what to do
+  PASS  the name as OCR reads it (O for 0) and with a hyphen
+  PASS  NEG a drawing without text is listed, S0 does not ask
+  PASS  a sum in a document of the maker: the value after `=`
+  PASS  NEG a sum without its result gives no row
+  PASS  NEG brackets and ranges are no sums
+  PASS  a forum post or a review: no row, the numbers are named: designer, https://groupdiy.com/threads/xq700-is-there.40529
+  PASS  a forum post or a review: no row, the numbers are named: Sound On Sound Apr 2012 review
+  PASS  NEG the page of the maker is still read: https://www.maker.com/xq700.html
+  PASS  a forum page is known by its own marks when the note says nothing
+  PASS  the bench table with |: 17 readings, f, input and output in dBu
+  PASS  the conditions of its row and of its table are quoted (with |)
+  PASS  grade forum, the rows settle S0 (with |)
+  PASS  the bench table one cell a line: 17 readings, f, input and output in dBu
+  PASS  the conditions of its row and of its table are quoted (one cell a line)
+  PASS  grade forum, the rows settle S0 (one cell a line)
+  PASS  test points: the node is the output, a list of points is one row each
+  PASS  NEG the same readings in the post of a reader: no row, but said
+  PASS  NEG a reader quoted by the maker
+  PASS  the answer below a marked quote counts, the quote does not
+  PASS  NEG a forum page that does not show who wrote: no row
+  PASS  the table in a guide of the maker: service_manual
+  PASS  DC test points of a guide: tp_v
+  PASS  its rows settle S0
+  PASS  NEG two value columns: which unit is the good one?
+  PASS  NEG units named good and bad, no unit of measure
+  PASS  NEG volts without AC or DC
+  PASS  NEG no input level
+  PASS  NEG no frequency
+  PASS  NEG no input frequency for the table
+  PASS  NEG a table with a second frequency but one level
+  PASS  NEG points called 1, 2, 3 (measured between two pins) and pins of a transistor
+  PASS  NEG one point, another value per revision
+  PASS  NEG a range, a pair, two states
+  PASS  NEG the text of a drawing: the voltage beside a point belongs to another one (Mod Kits MOD102: TP1 is a grid, 177 V is TP4)
+  PASS  NEG a faulty unit
+  PASS  NEG the input of an earlier paragraph
+  PASS  NEG prose, parts and ratings
+  FAIL  NEG cells run together (`Position 1` + `9.3V`): no row, counted, with what to do
+        got: # not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), man (names XQ700, no number found), post (names XQ700, no number found), scan (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+
+  FAIL  voltages that no rule reads are counted
+        got: # not read: again (names XQ700, no number found), dr (1 page(s) without text, a scan: `--ocr`, or read it by eye), ds (does not name XQ700, yet holds 2 number(s)), ds2 (does not name XQ700), man (names XQ700, no number found), post (names XQ700, no number found), scan (does not name XQ700), scan2 (does not name XQ700), web573 (does not name XQ700)
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+
+  PASS  the drafted rows run as they are on a circuit with a transistor
+=> FAIL (2 failed)
+rc=1

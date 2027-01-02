@@ -1,0 +1,4 @@
+# HEAD 4a17c48abc0129189da7fdc5e09e0e90a95d1671 dirty: 
+$ python3 /tmp/f1/slim.py
+files 215 bytes 694398 left 5602
+rc=0

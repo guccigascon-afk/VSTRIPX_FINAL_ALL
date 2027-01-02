@@ -1,0 +1,23 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py keyword
+HEAD 967699e dirty:  M gearmodkit/kit/tests/test_sources_connector.py 
+keyword: MP573: the maker prints `VTB 9045`, the keyword is VTB9045: logged NOT_FOUND although the page holds the part
+  FAIL  VTB 9045: seen, so a quote is asked
+        got: (0, 'logged S001 [datasheet] https://maker.example/VTB9045#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S001.txt sha=112b25a7eae0\n')
+  FAIL  VTB 9045: FOUND with its quote, the audit agrees
+        got: (0, 'logged S002 [datasheet] https://maker.example/VTB9045#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S002.txt sha=112b25a7eae0\n')
+  FAIL  VTB-9045: seen, so a quote is asked
+        got: (0, 'logged S003 [datasheet] https://maker.example/VTB9045#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S003.txt sha=ddc443ca4302\n')
+  FAIL  VTB-9045: FOUND with its quote, the audit agrees
+        got: (0, 'logged S004 [datasheet] https://maker.example/VTB9045#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S004.txt sha=ddc443ca4302\n')
+  PASS  VTB9045: seen, so a quote is asked
+  PASS  VTB9045: FOUND with its quote, the audit agrees
+  PASS  NEG "VTB 90451" is not VTB9045: NOT_FOUND
+  PASS  NEG "XVTB 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "VTB then 9045" is not VTB9045: NOT_FOUND
+  PASS  NEG "from 110 to 2200 V" is not TO2200: NOT_FOUND
+  PASS  NEG "units 5000" is not TS5000: NOT_FOUND
+  FAIL  --plan: the page with the space holds the keyword, for `log` and for `audit`
+        got: (1, "FAIL evidence holds none of the gap keywords ['VTB9045'] (empty/blocked/unrelated page?) -> not logged\n", 'FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class bench: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nFAIL class web: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)\nsources audit FAIL: 3 row(s), 6 problem(s)  NEXT: gmk.py sources plan --root kw\n')
+  PASS  NEG --plan: another part is still refused
+=> FAIL (5 failed)
+rc=1

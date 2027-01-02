@@ -1,0 +1,8 @@
+# second reading of sources/ev/ref_sch.txt, right to left, own names for the nets
+.section MAIN 1
+J1  EDGE  IO      1=JIN 2=JOUT 3=GND
+D1  D     1N4148  A=JOUT K=GND
+RL  R     10k     1=GND 2=JOUT
+P1  POT   10kB    HI=TOP W=JOUT LO=GND
+R5  R     10k     1=TOP 2=MID
+R1  R     10k     1=MID 2=JIN

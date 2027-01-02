@@ -1,0 +1,7 @@
+new2 no first run           rerun rc=0 RELEASE rc=0 
+  first run rc 1 | FAIL heap calls inside process() were not counted (Linux and gcc needed) / => FAIL (1)
+new2 heap not counted       rerun rc=0 RELEASE rc=1 superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again || => FAIL (1)
+  first run rc 1 | FAIL holds 0 whole hph report(s), expected 1 / => FAIL (3)
+new2 timed out              rerun rc=0 RELEASE rc=1 superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph did not finish in 1 s): superseded/ is for older builds; fix it and build again || => FAIL (1)
+  first run rc 1 | FAIL holds 1 whole hph report(s), expected 1 / => FAIL (1)
+new2 cut output             rerun rc=0 RELEASE rc=1 superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again || => FAIL (1)

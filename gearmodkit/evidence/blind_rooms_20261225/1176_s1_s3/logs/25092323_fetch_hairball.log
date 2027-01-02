@@ -1,0 +1,5 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch build-thread https://hairballaudio.com/blog/resources/build-guides/calibration --quote To\ adjust\ the\ R86\ distortion\ trimmer\,\ you\ need\ some\ specialized\ equipment --root /home/claude/room1176/work/UA1176LN
+logged S001 [build-thread] https://hairballaudio.com/blog/resources/build-guides/calibration OPENED FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=c440ecaf376d
+saved 10/11 content image(s) next to the evidence: LOOK at them (Read) before concluding
+NOTE 11 content image(s) on the page: data may live in them -> `sources attach build-thread https://hairballaudio.com/blog/resources/build-guides/calibration --text FILE --shot PNG` (audit FAILs without it)
+rc=0

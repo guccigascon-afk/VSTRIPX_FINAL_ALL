@@ -1,0 +1,5 @@
+$ python3 -I ../kit/gear-mod-kit/kit/tools/extra/pdf_curve.py read dl/ds_pn100a.pdf --page 4 --line 3 --x 105.6=10,275.8=500,205.4=100 --xlog --y 262.9=0,151.2=400,207=200 --cols ic_a=x,hfe=y --src ds_pn100a --out dl/pn100a_hfe.csv --n 30
+check anchor x 205.4=100: off by 0.22 % of the anchor span
+check anchor y 207=200: off by 0.04 % of the anchor span
+30 points, x 9.832 to 499.8, y 248.5 to 33.58 -> dl/pn100a_hfe.csv
+rc=0

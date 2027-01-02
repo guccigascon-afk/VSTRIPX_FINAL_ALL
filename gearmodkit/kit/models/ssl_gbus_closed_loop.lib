@@ -1,0 +1,78 @@
+* SSL G-Bus Closed-Loop Stereo-Linked Feedforward VCA Compressor
+* PROVENANCE: MODEL_BEHAVIORAL_FEEDFORWARD (anchored to Gyraf SSL G-Bus ssl.pdf,
+*   gearmodkit/rd/w7_ssl_gbus_prep, gearmodkit/rd/w8_ssl_gbus_timing_sweep, and
+*   THAT DN127 DBX202C EC_MV=-50e-3 V/dB -> -20.0 dB/V).
+*
+* Pins:
+*   in_l     - left audio envelope input (Vrms equivalent, >= 0)
+*   in_r     - right audio envelope input (Vrms equivalent, >= 0)
+*   out_l    - left VCA output (after DBX202C gain control)
+*   out_r    - right VCA output (after DBX202C gain control)
+*   v_sc_6p1 - buffered Blackmer RMS log detector output (2.048x buffer, ~1.0155V idle)
+*   cv_env   - attack/release timing capacitor voltage across C_REL
+*   ec       - DBX202C VCA control voltage (+0.050 V/dB gain reduction, EC_MV=-50e-3)
+*
+* Parameters:
+*   ratio_sel  - compression ratio selector (2, 4, or 10)
+*   thresh_dbu - threshold in dBu (default 0.0 dBu -> 0.77459667 Vrms)
+*   bypass     - 0 = active, 1 = bypass (forces ec=0 V -> 0.0 dB GR)
+*   r_atk      - attack resistor in ohms (8.2k=1ms, 27k=3ms, 82k=10ms, 270k=30ms)
+*   r_rel      - release resistor in ohms (180k=0.1s, 560k=0.6s, 1.2M=1.2s)
+*   c_rel      - timing capacitor in farads (0.47u per Gyraf ssl.pdf / SSL_GBUS_R4.net)
+*   ec_mv      - DBX202C control law V/dB (-50e-3 V/dB per THAT DN127)
+*   buf_gain   - U4A buffer gain (2.048 = 1 + 10.48k/10k per SSL_GBUS_R4.net:77-78)
+*   knee_db    - smooth soft-knee width in dB (0.25 dB for crisp ratio parity)
+*   link_en    - 1 = stereo-linked sidechain (both VCAs share ec), 0 = unlinked mutation
+*   ratio_mult - ratio slope multiplier (1.0 nominal, !=1.0 mutation)
+*   vca_pol    - DBX202C control polarity (+1.0 nominal, -1.0 invert polarity mutation)
+
+* gmk: UNVERIFIED src=rd/w12_ssl_gbus_closed_loop/FINDINGS.md
+.subckt SSL_GBUS_CLOSED_LOOP in_l in_r out_l out_r v_sc_6p1 cv_env ec
++  ratio_sel=4 thresh_dbu=0.0 bypass=0
++  r_atk=8200 r_rel=180000 c_rel=4.7e-7
++  ec_mv=-50e-3 buf_gain=2.048 knee_db=0.25
++  link_en=1.0 ratio_mult=1.0 vca_pol=1.0
+
+* Physical constants matching w7_ssl_gbus_prep (2N3904 NF=1.0109, R_MIN=10MEG, V12P=12V)
+.param v_ref_dbu=0.7745966692414834
+.param i_min=1.2e-6
+.param r_log=10000
+.param vt_eff=0.0261318
+.param v_ct_idle=0.4959
+.param s_rms={buf_gain * vt_eff * 0.1151292546497023}
+.param v_fwr_thr={v_ref_dbu * exp(thresh_dbu * 0.1151292546497023)}
+.param v_sc_thr={buf_gain * (v_ct_idle + vt_eff * log(1.0 + v_fwr_thr / (r_log * i_min)))}
+.param slope_base={ratio_mult * (1.0 - 1.0 / max(ratio_sel, 1.001))}
+.param alpha_vca={-2.302585092994046 / (20.0 * ec_mv)}
+
+* 1. Stereo-linked full-wave/RMS detector sum (L + R averaged so symmetric L+R = reference)
+B_FWR fwr 0 V = {0.5 * (sqrt(V(in_l)*V(in_l) + 1e-12) + sqrt(V(in_r)*V(in_r) + 1e-12))}
+
+* 2. B_BLACKMER_RMS log-domain core (matched to w7 2N3904 Q1-Q3, R_MIN=10MEG idle)
+B_BLACKMER_RMS ct 0 V = {v_ct_idle + vt_eff * log(1.0 + V(fwr) / (r_log * i_min))}
+
+* 3. U4A 2.048x non-inverting control-voltage buffer (G_BUF / E_BUF)
+E_BUF v_sc_6p1 0 ct 0 {buf_gain}
+R_BUF_LOAD v_sc_6p1 0 100k
+
+* 4. Threshold comparator + soft-knee excess (in dB) + selectable ratio slope network
+B_OVER_DB over_db 0 V = {(V(v_sc_6p1) - v_sc_thr) / s_rms}
+B_RECT_DB rect_db 0 V = {0.5 * (V(over_db) + sqrt(V(over_db)*V(over_db) + knee_db*knee_db))}
+B_CV_RAW cv_raw 0 V = {(bypass > 0.5 ? 0.0 : max(0.0, slope_base * V(rect_db) * (-ec_mv)))}
+
+* 5. Attack/Release RC timing network (C_REL=0.47u, diode-steered smooth tanh blend)
+C_REL cv_env 0 {c_rel}
+R_ENV_LEAK cv_env 0 1e12
+B_RC 0 cv_env I = {(V(cv_raw) - V(cv_env)) * (0.5*(1.0 + tanh((V(cv_raw)-V(cv_env))/0.002))/r_atk + 0.5*(1.0 - tanh((V(cv_raw)-V(cv_env))/0.002))/r_rel)}
+
+* 6. Control-voltage bus (shared stereo link vs unlinked mutation probe)
+E_EC ec 0 cv_env 0 1.0
+B_EC_R ec_r 0 V = {(link_en > 0.5 ? V(ec) : 0.0)}
+
+* 7. Dual DBX202C feedforward VCAs (EC_MV=-50e-3 V/dB -> -20.0 dB/V when vca_pol=+1)
+B_VCA_L out_l 0 V = {V(in_l) * exp(-vca_pol * alpha_vca * V(ec))}
+B_VCA_R out_r 0 V = {V(in_r) * exp(-vca_pol * alpha_vca * V(ec_r))}
+R_OUT_L out_l 0 15k
+R_OUT_R out_r 0 15k
+
+.ends SSL_GBUS_CLOSED_LOOP

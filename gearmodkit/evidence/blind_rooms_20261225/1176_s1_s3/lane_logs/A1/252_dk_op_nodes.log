@@ -1,0 +1,10 @@
+$ timeout 130 python3 -I gearmodkit/kit/tests/test_dk_op_nodes.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+PASS ce_bjt.net: one line per net, sorted: B COL E IN OUT VCC
+PASS ce_bjt.net: --print B,COL prints those two as before, no list
+PASS ce_bjt.net: same volts both ways
+PASS triode_12ax7.net: one line per net, sorted: BPLUS G G0 IN K N1 OUT P
+PASS triode_12ax7.net: --print BPLUS,G prints those two as before, no list
+PASS triode_12ax7.net: same volts both ways
+PASS control: a part without a model gives no voltages and rc != 0
+rc=0

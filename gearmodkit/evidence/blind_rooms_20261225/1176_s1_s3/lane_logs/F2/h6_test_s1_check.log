@@ -1,0 +1,4 @@
+$ nice -n 5 timeout 500 python3 -X utf8 -I gearmodkit/kit/tests/test_s1_check.py gearmodkit/kit/tools/gmk.py 
+# HEAD 0191531e3f31eeff8b93503bb47d7902891be2ee dirty: gearmodkit/kit/tests/test_read2.py gearmodkit/kit/tests/test_s1_evidence.py gearmodkit/kit/tools/extra/s1_check.py gearmodkit/kit/tools/gmk/gate/s1_gate.py 
+PASS test_s1_check
+rc=0

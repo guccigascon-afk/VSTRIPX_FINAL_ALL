@@ -1,0 +1,23 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py dk gr --help
+gmk.py dk op|thd|fit|match|emit|verify-cpp|bridge|partition|regen|gr ...  (non-linear DK; README)
+dk emit       <net> --models lib --in A,B --out C,D --outdir DIR [--name gear] [--os 2] [--config ...] [--table ...] [--no-sym-fold]
+dk verify-cpp <net> --models lib --in A,B --out C,D --outdir DIR [--oracle-spice] [--os 4] [--config ...] [--null-freqs 1000,5000,15000]
+              (null judged at --f AND every --null-freqs tone, one verdict per config = the worst tone)
+              in a Project whose Gate names a `dk bridge` header, leave out --outdir: it tests that header, as it ships (this is the release evidence)
+dk bridge     <net> --models lib --in A,B --out C,D --outdir dsp [--name gear] [--os 2|4|8] [--os-max 2|4|8] [--vfs-in V] [--vfs-out V] [--config ...] [--no-sym-fold]
+dk partition  <net> --models lib --in A,B --out C,D --cut N1,N2 [--cut-check fail|warn|off] --outdir DIR [--table ...] [--no-sym-fold]
+dk regen <dsp folder | x_dk.h>        rebuild a generated DSP from its own header after a value changed; before/after numbers
+dk match <models.lib> <out.lib>       model cards reduced to what dk implements (for the ngspice twin run)
+dk op  <net> --models lib [--map m] [--set ..] [--gnd GND,0V] [--print N1,N2] [--opamp NAME[:1|2],...]      without --print: every net, `node,volts`
+dk thd <net> --models lib [--map m] [--set ..] [--load A,B=24k] [--rs 150] --in A,B --out C,D [--f 1000] [--levels 0,10,20]
+       [--at N1,N2] [--per 30] [--ana 10] [--ppc auto] [--core off] [--csv f.csv]
+       --at: level measured at those nodes (e.g. a transformer primary); csv adds thd_pct
+dk fit <net> ... --param T1_SAT --target target.csv   one named core parameter, bisection on the FIT row (first row),
+       the other rows are the check; prints `ear` verdict lines; writes --csv (in_dbu,thd_pct) for `gmk ear`
+dk fit <net> --map m --xfmr T1 --spec "1% 0dBu 30Hz rs=600 rl=10k" [--spec ...] --src ID     T1_SAT from the distortion line of the datasheet: builds the test circuit itself
+       (source, rs, T1 with the ratio of the netlist and LM, DCR, K of the map, rl), fits the first --spec, checks the others, prints the sync_map row. Level = across the primary;
+       0dBm@600 = 0 dBm in 600 ohm; `<1%` = a limit; several windings: as wired in the netlist, or pri=series|parallel|P1, sec=series|parallel|S1
+dk fit <net> --map m --xfmr T1 --fr curve.csv --spec "rs=600 rl=6k pri=series sec=parallel [ref=1k] [tol=0.5]" --src ID     T1_LM, T1_K (leakage), T1_C (winding capacitance, F across each
+       S winding) from the response graph of the maker (`f_hz,db` lines); a part the curve does not determine comes out as a BOUND.
+       Several graphs (other loads): --fr a.csv --spec .. --fr b.csv --spec .., one transformer for all; that is what tells leakage from capacitance. Run it before the --spec with the distortion line
+rc=0

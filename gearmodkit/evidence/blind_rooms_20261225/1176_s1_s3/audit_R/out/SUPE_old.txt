@@ -1,0 +1,7 @@
+old good only                    rc=0 => PASS
+old good + heap-uncounted aside  rc=0 => PASS
+old good + cut aside             rc=0 => PASS
+old good + wrapper of older kit  rc=0 => PASS
+old good + bad aside hph.txt     rc=0 => PASS
+old good + bad aside MP566_val   rc=0 => PASS
+old bad in evidence MP566_val    rc=1 release     FAIL evidence/MP566_val.txt block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it) || => FAIL (1)

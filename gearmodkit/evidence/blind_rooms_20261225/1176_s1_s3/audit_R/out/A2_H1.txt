@@ -1,0 +1,6 @@
+# gmk 0.16.31 anchor | netlist P.net sha256 9a442610 | targets tP.tsv sha256 e18ed09d
+# dsp stamp: none (FAIL no DECISIONS*.md in .)
+# cmd: gmk.py anchor netlist/P.net --targets tP.tsv --root . --models audio_std.lib --map sync_map.tsv --in IN --out OUT
+FAIL B: at=out sets the level that out_dbu measures, the row would always pass: give in_dbu at the input
+=> FAIL
+rc=1

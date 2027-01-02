@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S0 --root .
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: search_log: row 3 (S001): page has 11 content image(s) (data may live in images) and only 10 saved by the kit: `sources fetch` must download them, or `sources attach build-thread https://hairballaudio.com/blog/resources/build-guides/calibration --shot`; class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+current     S0
+=> FAIL
+rc=1

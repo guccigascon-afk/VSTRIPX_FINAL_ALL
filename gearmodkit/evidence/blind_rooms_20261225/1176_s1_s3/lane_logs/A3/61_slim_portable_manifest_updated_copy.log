@@ -1,0 +1,27 @@
+# 2026-12-25T09:49:40Z cwd=/home/claude/lanes/A3 HEAD=d6c18ff dirty=0
+$ bash /home/claude/lanes/log_A3/slim_with_manifest.sh
+manifest updated: 101 entries -> /tmp/tmp.45YoWGABqv/gearmodkit/kit/MANIFEST
+  ok   fit: no tool -> rc 1
+  ok   fit: by eye -> rc 1
+  ok   fit: named digitizer -> rc 0
+  ok   fit: table -> rc 0
+  ok   make_slim.py builds
+  ok   one top folder gear-mod-kit/
+  ok   every SKILL.md frontmatter is loadable YAML (quote values holding ": " or " #")
+  ok   SKILL.md follows the open spec
+  ok   no refs, kit tests, logs or handoffs
+  ok   the runtime ships once: gmk_dk_runtime.h, not its parts
+  ok   zip <= 700000
+  ok   unzipped copy: manifest --check is PASS
+  ok   unzipped copy: check on the sample is PASS
+  ok   unzipped copy: selftest says the tests are in the full kit
+  ok   doctor reports the digitizer
+  ok   no vendor-only tool in the instructions
+  ok   SKILL.md points to kit/TOOLS.md
+  ok   kit/AGENTS.md points to kit/TOOLS.md
+  ok   kit/stages/S1_golden_netlist.md points to kit/TOOLS.md
+  ok   README tells how to install in other agents
+PASS (slim package installs as an open Agent Skill; graph data must name its digitizer)
+test rc=0
+slim 681740
+rc=0

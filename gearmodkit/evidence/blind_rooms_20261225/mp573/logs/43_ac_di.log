@@ -1,0 +1,8 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py spice ac MP573/netlist/MP573_R1.net --models MP573/spice/models.lib --map MP573/sync_map.tsv --in DI_IN --out OUTP,OUTN --config DIMAX=SW4?60=HI,SW3=HI,P1=1,RLY1=LO;DIMIN=SW4?10=HI,SW3=HI,P1=0,RLY1=LO --at 10,20,100,1000,10000,20000,50000
+# gmk 0.16.31 spice ac | netlist MP573/netlist/MP573_R1.net sha256 77c4a07e | set - | models MP573/spice/models.lib 685f741e | map MP573/sync_map.tsv | load - | rs 0
+# in DI_IN out OUTP,OUTN | .ac at the .op point | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N6488 UNVERIFIED, 2SK170 UNVERIFIED, BC550C UNVERIFIED
+config           10 Hz       20 Hz      100 Hz     1000 Hz    10000 Hz    20000 Hz    50000 Hz
+DIMAX          +50.571     +49.720     +49.391     +49.379     +49.412     +49.235     +43.307
+DIMIN          -19.250     -19.972     -20.284     -20.298     -20.475     -21.154     -25.763
+=> spice ac OK: DI_IN -> OUTP,OUTN, gain in dB, 2 config(s) x 7 frequencies
+rc=0

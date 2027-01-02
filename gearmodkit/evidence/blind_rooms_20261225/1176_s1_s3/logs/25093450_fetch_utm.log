@@ -1,0 +1,3 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py sources fetch datasheet https://utmindustry.com/utm3502 --plan P437A --root .
+FAIL page has only 3536 chars and none of the keywords ['UA-5002']: too small to conclude NOT_FOUND. Capture NOT logged.
+rc=1

@@ -1,0 +1,9 @@
+# bridge suite 3: op-amp driving an output transformer with core saturation
+.section MAIN 1
+U1 OPA2134 OPA2134 1=VO 2=FB 3=IN 4=V- 8=V+
+R1 R 1k 1=FB 2=G
+C1 C 10u 1=G 2=0V
+R2 R 5k6 1=FB 2=VO
+RS R 600 1=VO 2=PT
+T1 XFMR 1:2 P1_TOP=PT P1_BOTTOM=0V S1_TOP=SEC S1_BOTTOM=SB S2_TOP=SB S2_BOTTOM=0V
+R3 R 10k 1=SEC 2=0V

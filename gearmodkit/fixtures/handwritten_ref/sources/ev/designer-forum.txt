@@ -1,0 +1,6 @@
+# source: https://example.com/designer-forum
+# class: designer-forum  fetched: 2026-12-21  plan: -
+# capture: tool=kit-fetch status=200 via=direct text_bytes=66 body_sha=2f4e69757b610072cad6066533a0f1a41aa7cae171e97a3875f895d8bcb6a45d
+# quote: synthetic handwritten_ref fixture quote for search log gate check
+# ---
+synthetic handwritten_ref fixture quote for search log gate check

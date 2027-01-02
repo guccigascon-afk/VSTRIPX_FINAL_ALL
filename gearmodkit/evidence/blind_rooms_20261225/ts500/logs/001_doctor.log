@@ -1,0 +1,6 @@
+./gmk doctor
+doctor: wrote /tmp/gmk_doctor/probe_2026-12-24.txt (22 lines; tool versions + a search of this folder for pluginval logs: 0 file name(s) and 1 file text(s) mention pluginval) | no --root: nothing written to ./evidence; pass --root <Project> to record evidence there
+toolchain: python3=OK, python=OK, ngspice=OK, g++=OK, cmake=OK, pluginval=OK, numpy=OK, scipy=OK, juce=OK, digitizer=MISSING
+Cách cài (Linux/macOS):
+  - digitizer: cài Node.js, rồi git clone https://github.com/automeris-io/WebPlotDigitizer.git ~/WebPlotDigitizer, trong đó chạy `npm install` rồi `npx playwright install chromium` (hoặc đặt biến WPD_DIR); cách dùng: kit/TOOLS.md
+rc=0

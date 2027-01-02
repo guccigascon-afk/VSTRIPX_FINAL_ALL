@@ -1,0 +1,9 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py init --help
+usage: gmk.py init ...
+  gmk.py init <DIR> [--no-study] | stage [check S0|S1|S2 | next] | study [check|digest] | anchor <net> [<net2> ...] --targets ... | audit-diff <net> ...
+
+gmk.py init <proj_dir> [--name MyGear] [--code Mg01] [--comp-base] [--no-study]
+Bootstrap a new project with DECISIONS.md, CASE_STUDY.md, sync_map.tsv, sources/manifest.tsv, spice/models.lib (= kit audio_std.lib),
+netlist/, results/.
+With --comp-base: also scaffolds dsp/ from VDL_COMP_DSP_Base_1_0_4 and copies gmk_dk_runtime.h.
+rc=0

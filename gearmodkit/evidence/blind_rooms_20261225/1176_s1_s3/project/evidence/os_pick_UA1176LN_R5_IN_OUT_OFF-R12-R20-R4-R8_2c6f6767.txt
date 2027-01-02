@@ -1,0 +1,30 @@
+# cmd: python3 -I ../../../../kit/tools/gmk.py os-pick netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --config 'R4=SW9=HI,SW4A=HI,SW4B=HI;R8=SW9=HI,SW8A=HI,SW8B=HI;R12=SW9=HI,SW12A=HI,SW12B=HI;R20=SW9=HI,SW20A=HI,SW20B=HI;OFF=SW9=LO' --set R1=0,R23=1,R55=1,R56=1 --vfs-in 0.123 --vfs-out 20 --levels -30,-19 --os-list 2 --linearize CR1,Q14,Q2,Q3,Q5,Q9
+# gmk 0.16.32 os-pick | netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+--- config R4: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW4A=HI,SW4B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  2x: worst NMR    -3.4 dB @   3208 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 14.71 % | PASS
+--- config R8: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW8A=HI,SW8B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  2x: worst NMR    -3.1 dB @   3155 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 17.38 % | PASS
+--- config R12: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW12A=HI,SW12B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  2x: worst NMR    -7.5 dB @   3164 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 23.01 % | PASS
+--- config R20: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; SW9=HI,SW20A=HI,SW20B=HI,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  2x: worst NMR    -2.6 dB @   3184 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 22.40 % | PASS
+--- config OFF: --set SW9=LO,R1=0,R23=1,R55=1,R56=1
+os-pick netlist/UA1176LN_R5.net: NMR limit 0 dB, host 48000 Hz, V/FS 0.123/20, levels [-11.0, -0.0] dBFS ([-30.0, -19.0] dBu), signal = 85 dB SPL (assumption), error = product - 16x Oracle
+product: --set SW9=LO,R1=0,R23=1,R55=1,R56=1 ; SW9=LO,R1=1,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+  2x: worst NMR    -2.3 dB @   3184 Hz (cymbal noise 5-16 kHz @ -19 dBu) | +6 dBFS stable | CPU 13.58 % | PASS
+config R4  : --os 2
+config R8  : --os 2
+config R12 : --os 2
+config R20 : --os 2
+config OFF : --os 2
+product: --set R4=SW9=HI,SW4A=HI,SW4B=HI,R1=0,R23=1,R55=1,R56=1 ; R8=SW9=HI,SW8A=HI,SW8B=HI,R1=0,R23=1,R55=1,R56=1 ; R12=SW9=HI,SW12A=HI,SW12B=HI,R1=0,R23=1,R55=1,R56=1 ; R20=SW9=HI,SW20A=HI,SW20B=HI,R1=0,R23=1,R55=1,R56=1 ; OFF=SW9=LO,R1=0,R23=1,R55=1,R56=1 | --linearize CR1,Q14,Q2,Q3,Q5,Q9 (Oracle: full circuit)
+=> os-pick: use --os 2 --linearize CR1,Q14,Q2,Q3,Q5,Q9 in dk bridge (the heaviest of 5 configs: R4 2x, R8 2x, R12 2x, R20 2x, OFF 2x; lone test sines not asked, see --strict)
+# took 1659 s

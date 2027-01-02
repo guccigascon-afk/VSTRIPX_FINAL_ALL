@@ -1,0 +1,4 @@
+$ timeout 130 python3 -I gearmodkit/kit/tests/test_s1_check.py gearmodkit/kit/tools/gmk.py
+HEAD 301b9e2 dirty: 
+PASS test_s1_check
+rc=0

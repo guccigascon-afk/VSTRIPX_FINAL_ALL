@@ -1,0 +1,91 @@
+* VDLMU524: ECC189 vari-mu push-pull stage, 2-Koren SPICE library
+* Equations of gearmodkit/rd/vdlmu524_2koren/varimu_2koren.py (C1-smooth, C2 at Vp=0).
+* Numbers: those of ECC189 in audio_promoted_rd.lib (fit on the Philips PCC189 graphs, see there; a test keeps them equal).
+* The tube of the MU524 is an ECC189 (soundskulptor.com/forum topic 6139). Plate rail (SS072): B+ = 45..48 V, nominal 46.5 V.
+
+* gmk: UNVERIFIED src=ds_philips_pcc189
+.subckt VDLMU524_TRIODE P G K
++ params: MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
++         GG=6.177e-4 XI=1.314 CG=9.901
++         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
+
+* Helper expressions (clamped in inactive ternary branches for Newton safety)
+* Plate current = SCALE * (ip1 + ip2) + GMIN * Vpk
+Bip P K I = {
++ (v(P,K) <= 0.0) ? 0.0 :
++   SCALE * (
++     ( (v(P,K)*v(P,K)) / (v(P,K)*v(P,K) + DELTA_P*DELTA_P) ) * (
++       (2.0/KG1_1) * (
++         ( (KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K)))) < -37.0 )
++         ? exp(EX1 * (log(max(v(P,K),1e-30)/KP1) + min(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), -37.0)))
++         : exp(EX1 * (log(max(v(P,K),1e-30)/KP1) + log(
++             ( (KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K)))) > 37.0 )
++             ? (max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), 37.0) + log(1.0 + exp(-max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), 37.0))))
++             : log(1.0 + exp(min(max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), -37.0), 37.0)))
++           )))
++       )
++       +
++       (2.0/KG1_2) * (
++         ( (KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K)))) < -37.0 )
++         ? exp(EX2 * (log(max(v(P,K),1e-30)/KP2) + min(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), -37.0)))
++         : exp(EX2 * (log(max(v(P,K),1e-30)/KP2) + log(
++             ( (KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K)))) > 37.0 )
++             ? (max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), 37.0) + log(1.0 + exp(-max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), 37.0))))
++             : log(1.0 + exp(min(max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), -37.0), 37.0)))
++           )))
++       )
++     )
++   )
++   + GMIN * v(P,K)
++ }
+
+* Smooth C-inf positive grid conduction (Dempwolf & Zoelzer DAFx-11)
+Big G K I = {
++ (GG <= 0.0 || CG <= 0.0) ? (GMIN * v(G,K)) :
++   ( (CG * v(G,K) < -37.0)
++     ? (GG * exp(XI * (min(CG * v(G,K), -37.0) - log(CG))))
++     : (GG * pow(
++         ( (CG * v(G,K) > 37.0)
++           ? (max(CG * v(G,K), 37.0) + log(1.0 + exp(-max(CG * v(G,K), 37.0))))
++           : log(1.0 + exp(min(max(CG * v(G,K), -37.0), 37.0)))
++         ) / CG, XI))
++   ) + GMIN * v(G,K)
++ }
+
+.ends VDLMU524_TRIODE
+
+
+* Balanced push-pull ECC189 vari-mu stage with ideal input/output baluns
+* gmk: UNVERIFIED src=rd/w11_vdlmu524_varimu_ngspice/FINDINGS.md
+.subckt VDLMU524_PP_STAGE INP INN VCTRL OUT BPLUS
++ params: RP=4700.0 RK=220.0 RIN_LOAD=10000.0
++         SCALE1=1.0 SCALE2=1.0
++         MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
++         GG=6.177e-4 XI=1.314 CG=9.901 GMIN=1e-12 DELTA_P=1e-2
+
+* Ideal differential input balun centered on VCTRL (0.5x per half)
+Rg_in INP INN {RIN_LOAD}
+Bg1 G1 0 V = { v(VCTRL) + 0.5 * (v(INP) - v(INN)) }
+Bg2 G2 0 V = { v(VCTRL) - 0.5 * (v(INP) - v(INN)) }
+
+* Matched (or intentionally mismatched via SCALE1/SCALE2) push-pull triode pair
+Rp1 BPLUS P1 {RP}
+Rp2 BPLUS P2 {RP}
+Rk K 0 {RK}
+
+X1 P1 G1 K VDLMU524_TRIODE
++ MU1={MU1} EX1={EX1} KG1_1={KG1_1} KP1={KP1} KVB1={KVB1}
++ MU2={MU2} EX2={EX2} KG1_2={KG1_2} KP2={KP2} KVB2={KVB2}
++ GG={GG} XI={XI} CG={CG} GMIN={GMIN} DELTA_P={DELTA_P} SCALE={SCALE1}
+
+X2 P2 G2 K VDLMU524_TRIODE
++ MU1={MU1} EX1={EX1} KG1_1={KG1_1} KP1={KP1} KVB1={KVB1}
++ MU2={MU2} EX2={EX2} KG1_2={KG1_2} KP2={KP2} KVB2={KVB2}
++ GG={GG} XI={XI} CG={CG} GMIN={GMIN} DELTA_P={DELTA_P} SCALE={SCALE2}
+
+* Ideal differential output balun: Vout = V(P2) - V(P1) (non-inverting)
+Eout OUT 0 P2 P1 1.0
+
+.ends VDLMU524_PP_STAGE

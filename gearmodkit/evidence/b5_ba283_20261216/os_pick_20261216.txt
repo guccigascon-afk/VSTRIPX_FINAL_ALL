@@ -1,0 +1,13 @@
+# gmk 0.16.19 os-pick | netlist netlist/BA283AM_R1.net sha256 1681932b
+os-pick netlist/BA283AM_R1.net: NMR limit 0 dB, host 48000 Hz, levels [-6.0, 6.0] dBu, loudest tone = 85 dB SPL (assumption), error = product - 8x Oracle
+  2x: worst NMR    13.6 dB @   2979 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 9.89 % | over
+  4x: worst NMR     6.7 dB @   2963 Hz (cymbal 9+11 kHz @ 6 dBu) | CPU 17.14 % | over
+  8x: worst NMR   -22.0 dB @  11003 Hz (cymbal 9+11 kHz @ -6 dBu) | CPU 35.76 % | PASS
+  stereo product, 1 kHz at 0.05 FS: 16.98% @ 48k
+  stereo product, 1 kHz at 0.50 FS: 18.40% @ 48k
+  stereo product, 1 kHz at 0.05 FS: 17.46% @ 96k
+  stereo product, 1 kHz at 0.50 FS: 31.81% @ 96k
+  stereo product, 1 kHz at 0.05 FS: 37.19% @ 192k
+  stereo product, 1 kHz at 0.50 FS: 38.72% @ 192k
+  (saved evidence/cpu_product.txt)
+=> os-pick: use --os 8 in dk bridge (lowest OS under the masking threshold on these signals; confirm by ABX: gmk.py abx)

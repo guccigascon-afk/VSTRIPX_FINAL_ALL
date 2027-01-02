@@ -1,0 +1,936 @@
+# cmd: python3 -I ../../../../kit/tools/gmk.py audit-4b netlist/UA1176LN_R5.net --models spice/models.lib --map sync_map.tsv --in IN --out OUT --load OUT=600 --dsp dsp --config 'R4=SW9=HI,SW4A=HI,SW4B=HI;R8=SW9=HI,SW8A=HI,SW8B=HI;R12=SW9=HI,SW12A=HI,SW12B=HI;R20=SW9=HI,SW20A=HI,SW20B=HI;OFF=SW9=LO' --set R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 --vfs-in 0.123 --vfs-out 20 --levels -24,-19,-4 --f 1000,5000 --sec 0.25 --neg
+# netlist netlist/UA1176LN_R5.net sha256 cc9d6aad
+# dsp sha256 dsp/source/Block.h=492bf877 dsp/source/CompModel.h=fa38a35b dsp/source/CompRuntime.h=2306d634 dsp/source/DspCore.h=4c7de916 dsp/source/Params.h=62c26001 dsp/source/PluginProcessor.cpp=95dbe400 dsp/source/PluginProcessor.h=f00c1b6c dsp/source/Transport.h=9f6e98f5 dsp/source/gmk_dk_runtime.h=51addd94 dsp/source/ua1176_dk.h=1bf0db5c spice/models.lib=67d8796f
+--- config R4, 1000 Hz: --set SW9=HI,SW4A=HI,SW4B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 0}
+Oracle config: board None | --set SW9=HI,SW4A=HI,SW4B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":0}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_0.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -95.7 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.7 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_0_lp.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -95.7 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.7 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_0.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -83.1 /   -83.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -111.5 /  -112.5 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -117.5 /  -117.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -123.9 /  -123.5 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -122.0 /  -121.9 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -123.3 /  -123.3 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -123.9 /  -123.9 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -125.6 /  -125.8 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.3 @56 Hz /  -147.6 @64 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -176.2 @23936 Hz /  -162.7 @23896 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_1.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.006 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.006 dB  BỎ QUA
+# diag Null (B-A re A rms)            -90.9 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.006 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -91.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_1_lp.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.006 dB (đã bù)
+Gain tuyệt đối B/A -0.006 dB  BỎ QUA
+Null (B-A re A rms)            -90.9 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.006 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -91.0 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_1.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_1.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -86.0 /   -85.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -83.2 /   -83.2 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -98.5 /   -98.6 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -97.0 /   -97.1 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -107.9 /  -107.9 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -101.1 /  -101.2 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -112.0 /  -112.1 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -128.8 /  -129.1 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -126.5 @1056 Hz /  -126.5 @1056 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -175.2 @22904 Hz /  -159.8 @21656 Hz dBc
+=> BỎ QUA
+THD -19 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_2.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.006 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.006 dB  BỎ QUA
+# diag Null (B-A re A rms)            -85.3 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.006 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -85.3 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_2_lp.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.006 dB (đã bù)
+Gain tuyệt đối B/A -0.006 dB  BỎ QUA
+Null (B-A re A rms)            -85.3 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.006 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -85.3 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_1h3nufwj/oracle_4a_2.wav | B /tmp/gmk_4b_1h3nufwj/product_4b_2.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -59.4 /   -59.5 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -76.3 /   -76.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -90.0 /   -90.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -85.8 /   -85.9 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6    -98.5 /   -98.6 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -91.9 /   -92.0 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -105.3 /  -105.4 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -102.5 /  -102.7 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -128.7 @1056 Hz /  -128.4 @944 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -175.5 @22520 Hz /  -147.9 @21472 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -59.4 / -59.5 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R4, 5000 Hz: --set SW9=HI,SW4A=HI,SW4B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 0}
+Oracle config: board None | --set SW9=HI,SW4A=HI,SW4B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":0}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_0.wav | B /tmp/gmk_4b_eds02rsn/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.7 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_0_lp.wav | B /tmp/gmk_4b_eds02rsn/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.7 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_0.wav | B /tmp/gmk_4b_eds02rsn/product_4b_0.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.5 /   -80.4 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -109.2 /  -110.1 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -135.7 /  -136.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -156.3 @4944 Hz /  -152.6 @3000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -141.8 @23000 Hz /  -156.3 @21000 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_1.wav | B /tmp/gmk_4b_eds02rsn/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.001 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.001 dB  BỎ QUA
+# diag Null (B-A re A rms)            -72.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz -0.001 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.1 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_1_lp.wav | B /tmp/gmk_4b_eds02rsn/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.001 dB (đã bù)
+Gain tuyệt đối B/A -0.001 dB  BỎ QUA
+Null (B-A re A rms)            -72.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz -0.001 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_1.wav | B /tmp/gmk_4b_eds02rsn/product_4b_1.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -94.8 /   -95.2 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -110.7 /  -111.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -126.4 @5056 Hz /  -126.5 @5056 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -119.1 @23000 Hz /  -132.3 @23000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_2.wav | B /tmp/gmk_4b_eds02rsn/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.002 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.002 dB  BỎ QUA
+# diag Null (B-A re A rms)            -75.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz -0.002 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.3 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_2_lp.wav | B /tmp/gmk_4b_eds02rsn/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.002 dB (đã bù)
+Gain tuyệt đối B/A -0.002 dB  BỎ QUA
+Null (B-A re A rms)            -75.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz -0.002 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.3 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_eds02rsn/oracle_4a_2.wav | B /tmp/gmk_4b_eds02rsn/product_4b_2.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -59.3 /   -59.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -85.4 /   -85.4 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -104.4 /  -105.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -128.6 @5056 Hz /  -128.4 @5056 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -108.7 @23000 Hz /  -121.6 @23000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -59.3 / -59.3 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R8, 1000 Hz: --set SW9=HI,SW8A=HI,SW8B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 1}
+Oracle config: board None | --set SW9=HI,SW8A=HI,SW8B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":1}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_0.wav | B /tmp/gmk_4b_92una8q8/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -95.3 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.1 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_0_lp.wav | B /tmp/gmk_4b_92una8q8/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -95.3 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_0.wav | B /tmp/gmk_4b_92una8q8/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -83.0 /   -83.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -114.3 /  -116.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -118.7 /  -118.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -123.2 /  -122.8 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -122.1 /  -122.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -124.4 /  -124.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -124.4 /  -124.4 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -125.9 /  -126.0 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.2 @56 Hz /  -147.5 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -178.0 @22504 Hz /  -161.9 @21080 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_1.wav | B /tmp/gmk_4b_92una8q8/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -91.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.2 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_1_lp.wav | B /tmp/gmk_4b_92una8q8/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -91.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.2 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_1.wav | B /tmp/gmk_4b_92una8q8/product_4b_1.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -64.3 /   -64.4 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -96.0 /   -96.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -70.0 /   -70.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -110.3 /  -110.4 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -81.5 /   -81.5 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -115.0 /  -115.1 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -93.6 /   -93.6 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.1 @56 Hz /  -148.2 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -137.0 @24000 Hz /  -138.2 @24000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H5 -70.0 / -70.0 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_2.wav | B /tmp/gmk_4b_92una8q8/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.008 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.008 dB  BỎ QUA
+# diag Null (B-A re A rms)            -82.9 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.008 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.2 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_2_lp.wav | B /tmp/gmk_4b_92una8q8/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.008 dB (đã bù)
+Gain tuyệt đối B/A -0.008 dB  BỎ QUA
+Null (B-A re A rms)            -82.9 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.008 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.2 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_92una8q8/oracle_4a_2.wav | B /tmp/gmk_4b_92una8q8/product_4b_2.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -59.0 /   -59.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -76.7 /   -76.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -85.4 /   -85.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -84.5 /   -84.6 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6    -91.9 /   -92.0 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -89.4 /   -89.5 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8    -96.9 /   -97.2 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -95.8 /   -96.0 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -133.6 @1056 Hz /  -134.2 @936 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -158.6 @24000 Hz /  -147.8 @24000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -59.0 / -59.1 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R8, 5000 Hz: --set SW9=HI,SW8A=HI,SW8B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 1}
+Oracle config: board None | --set SW9=HI,SW8A=HI,SW8B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":1}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_0.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.2 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_0_lp.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.2 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_0.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_0.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.4 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -109.2 /  -110.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -141.8 /  -142.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -161.1 @64 Hz /  -152.5 @3000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -142.2 @23000 Hz /  -158.7 @23000 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_1.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -70.9 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.2 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_1_lp.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.6 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_1.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_1.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -76.6 /   -76.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -64.1 /   -64.1 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.6 /   -95.6 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -146.8 @13000 Hz /  -107.9 @1000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):   -80.5 @23000 Hz /   -91.9 @23000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H3 -64.1 / -64.1 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_2.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.003 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.003 dB  BỎ QUA
+# diag Null (B-A re A rms)            -75.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz -0.003 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.1 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_2_lp.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.003 dB (đã bù)
+Gain tuyệt đối B/A -0.003 dB  BỎ QUA
+Null (B-A re A rms)            -75.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz -0.003 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_g77rxzqf/oracle_4a_2.wav | B /tmp/gmk_4b_g77rxzqf/product_4b_2.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -59.0 /   -59.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -85.3 /   -85.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -99.5 /  -100.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -133.1 @5056 Hz /  -114.7 @6000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -107.8 @23000 Hz /  -120.7 @23000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -59.0 / -59.1 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R12, 1000 Hz: --set SW9=HI,SW12A=HI,SW12B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 2}
+Oracle config: board None | --set SW9=HI,SW12A=HI,SW12B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":2}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_0.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -94.5 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.3 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_0_lp.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -94.5 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.3 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_0.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -83.0 /   -83.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -114.3 /  -116.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -118.7 /  -118.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -123.1 /  -122.8 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -122.1 /  -122.1 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -124.4 /  -124.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -124.4 /  -124.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -125.9 /  -126.0 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.6 @64 Hz /  -147.8 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -178.2 @20608 Hz /  -161.8 @22600 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_1.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.1 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_1_lp.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -90.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_1.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_1.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -63.9 /   -63.9 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.9 /   -95.9 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -69.8 /   -69.7 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -110.7 /  -110.7 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -81.8 /   -81.8 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -114.4 /  -114.4 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -92.2 /   -92.2 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.1 @56 Hz /  -147.3 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -141.1 @24000 Hz /  -142.7 @24000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H5 -69.8 / -69.7 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_2.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.010 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.010 dB  BỎ QUA
+# diag Null (B-A re A rms)            -79.7 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.009 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_2_lp.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.010 dB (đã bù)
+Gain tuyệt đối B/A -0.010 dB  BỎ QUA
+Null (B-A re A rms)            -79.7 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.009 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.0 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_cs3ce_te/oracle_4a_2.wav | B /tmp/gmk_4b_cs3ce_te/product_4b_2.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -58.8 /   -58.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -77.0 /   -77.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -83.1 /   -83.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -84.1 /   -84.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6    -88.7 /   -88.9 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -88.4 /   -88.6 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8    -92.8 /   -93.2 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -93.4 /   -93.6 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -137.4 @1056 Hz /  -137.2 @1056 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -174.7 @23824 Hz /  -151.1 @22840 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -58.8 / -58.8 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R12, 5000 Hz: --set SW9=HI,SW12A=HI,SW12B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 2}
+Oracle config: board None | --set SW9=HI,SW12A=HI,SW12B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":2}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_0.wav | B /tmp/gmk_4b_a420rywn/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -93.5 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_0_lp.wav | B /tmp/gmk_4b_a420rywn/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -93.5 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_0.wav | B /tmp/gmk_4b_a420rywn/product_4b_0.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -109.3 /  -110.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -141.8 /  -142.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -160.8 @64 Hz /  -152.5 @3000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -142.2 @23000 Hz /  -156.9 @21000 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_1.wav | B /tmp/gmk_4b_a420rywn/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -70.8 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -81.8 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_1_lp.wav | B /tmp/gmk_4b_a420rywn/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.1 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -88.6 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_1.wav | B /tmp/gmk_4b_a420rywn/product_4b_1.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -76.6 /   -76.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -63.7 /   -63.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.5 /   -95.4 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -146.4 @13000 Hz /  -106.8 @1000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):   -80.2 @23000 Hz /   -91.7 @23000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H3 -63.7 / -63.7 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_2.wav | B /tmp/gmk_4b_a420rywn/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -74.1 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz -0.005 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -80.4 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_2_lp.wav | B /tmp/gmk_4b_a420rywn/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -74.1 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz -0.005 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -80.4 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_a420rywn/oracle_4a_2.wav | B /tmp/gmk_4b_a420rywn/product_4b_2.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -58.8 /   -58.8 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -85.2 /   -85.2 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -96.9 /   -98.2 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -136.4 @5056 Hz /  -111.9 @11000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -107.4 @23000 Hz /  -113.0 @21000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -58.8 / -58.8 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R20, 1000 Hz: --set SW9=HI,SW20A=HI,SW20B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 3}
+Oracle config: board None | --set SW9=HI,SW20A=HI,SW20B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":3}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_0.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -90.6 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.0 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_0_lp.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -90.6 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.0 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_0.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -82.9 /   -83.1 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -114.4 /  -116.5 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -118.7 /  -118.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -123.1 /  -122.7 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -122.1 /  -122.1 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -124.4 /  -124.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -124.4 /  -124.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -125.8 /  -126.0 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -147.9 @56 Hz /  -148.5 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -177.5 @21776 Hz /  -161.7 @20336 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_1.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -85.7 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.8 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_1_lp.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -85.7 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.8 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_1.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_1.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.7 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -62.8 /   -62.8 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.5 /   -95.6 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -69.1 /   -69.1 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -112.2 /  -112.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -82.6 /   -82.6 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -113.2 /  -113.2 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -89.4 /   -89.4 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -147.9 @56 Hz /  -148.1 @64 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -177.4 @22936 Hz /  -161.4 @21632 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H5 -69.1 / -69.1 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_2.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.009 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.009 dB  BỎ QUA
+# diag Null (B-A re A rms)            -70.4 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.009 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -72.1 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_2_lp.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.009 dB (đã bù)
+Gain tuyệt đối B/A -0.009 dB  BỎ QUA
+Null (B-A re A rms)            -70.4 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.009 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -72.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6_r_z6yz/oracle_4a_2.wav | B /tmp/gmk_4b_6_r_z6yz/product_4b_2.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -58.1 /   -58.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -77.3 /   -77.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -81.7 /   -81.9 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -84.1 /   -84.2 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6    -86.6 /   -86.9 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -87.8 /   -87.9 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8    -89.8 /   -90.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -91.6 /   -91.8 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -141.9 @1056 Hz /  -141.4 @1056 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -175.7 @21520 Hz /  -150.9 @22560 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -58.1 / -58.2 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config R20, 5000 Hz: --set SW9=HI,SW20A=HI,SW20B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 3}
+Oracle config: board None | --set SW9=HI,SW20A=HI,SW20B=HI,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":3}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_0.wav | B /tmp/gmk_4b_gv_iah38/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.1 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.6 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_0_lp.wav | B /tmp/gmk_4b_gv_iah38/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.1 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -89.6 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_0.wav | B /tmp/gmk_4b_gv_iah38/product_4b_0.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.3 /   -80.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -109.3 /  -110.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -141.7 /  -142.4 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -160.4 @56 Hz /  -153.8 @3000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -142.3 @23000 Hz /  -157.7 @21000 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_1.wav | B /tmp/gmk_4b_gv_iah38/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -70.7 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -80.2 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_1_lp.wav | B /tmp/gmk_4b_gv_iah38/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -84.6 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_1.wav | B /tmp/gmk_4b_gv_iah38/product_4b_1.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -76.7 /   -76.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -62.6 /   -62.6 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.1 /   -95.0 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -147.2 @13000 Hz /  -105.4 @1000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):   -79.6 @23000 Hz /   -91.0 @23000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H3 -62.6 / -62.6 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_2.wav | B /tmp/gmk_4b_gv_iah38/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -69.0 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz -0.004 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -73.7 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_2_lp.wav | B /tmp/gmk_4b_gv_iah38/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -69.0 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz -0.004 dB, pha -0.01°  pha BỎ QUA (< 5°); null sau bù gain+pha -73.7 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_gv_iah38/oracle_4a_2.wav | B /tmp/gmk_4b_gv_iah38/product_4b_2.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -58.2 /   -58.3 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -84.4 /   -84.4 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.4 /   -96.8 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -140.7 @5056 Hz /   -90.3 @6000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -107.4 @23000 Hz /  -105.5 @21000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H2 -58.2 / -58.3 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config OFF, 1000 Hz: --set SW9=LO,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 5}
+Oracle config: board None | --set SW9=LO,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":5}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_0.wav | B /tmp/gmk_4b_z66ser6j/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -95.8 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.8 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_0_lp.wav | B /tmp/gmk_4b_z66ser6j/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -95.8 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -95.8 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_0.wav | B /tmp/gmk_4b_z66ser6j/product_4b_0.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -83.1 /   -83.2 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -114.3 /  -116.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -118.7 /  -118.7 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   -123.2 /  -122.8 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -122.1 /  -122.1 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7   -124.4 /  -124.4 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -124.4 /  -124.4 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9   -125.9 /  -126.1 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.2 @56 Hz /  -148.4 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -177.8 @20944 Hz /  -162.3 @20632 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_1.wav | B /tmp/gmk_4b_z66ser6j/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+# diag Null (B-A re A rms)            -91.5 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.8 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_1_lp.wav | B /tmp/gmk_4b_z66ser6j/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.005 dB (đã bù)
+Gain tuyệt đối B/A -0.005 dB  BỎ QUA
+Null (B-A re A rms)            -91.5 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.005 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.8 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_1.wav | B /tmp/gmk_4b_z66ser6j/product_4b_1.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -64.2 /   -64.2 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -96.0 /   -96.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -70.0 /   -69.9 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6   -110.3 /  -110.4 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -81.6 /   -81.6 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8   -114.9 /  -114.9 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -93.2 /   -93.2 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.1 @56 Hz /  -147.7 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -137.9 @24000 Hz /  -139.7 @24000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H5 -70.0 / -69.9 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 1000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_2.wav | B /tmp/gmk_4b_z66ser6j/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.004 dB (đã bù)
+# diag Gain tuyệt đối B/A -0.004 dB  BỎ QUA
+# diag Null (B-A re A rms)            -76.4 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @1000 Hz -0.004 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -74.9 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_2_lp.wav | B /tmp/gmk_4b_z66ser6j/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A -0.004 dB (đã bù)
+Gain tuyệt đối B/A -0.004 dB  BỎ QUA
+Null (B-A re A rms)            -76.5 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @1000 Hz -0.004 dB, pha -0.00°  pha BỎ QUA (< 5°); null sau bù gain+pha -74.9 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_z66ser6j/oracle_4a_2.wav | B /tmp/gmk_4b_z66ser6j/product_4b_2.wav
+f0 1000.00 Hz | order: A dBc / B dBc
+H2    -71.9 /   -72.4 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -32.7 /   -32.7 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.6 /   -96.9 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5    -48.0 /   -48.0 dBc  (bỏ qua < -75.9)  BỎ QUA
+H6    -84.5 /   -85.2 dBc  (bỏ qua < -79.1)  BỎ QUA
+H7    -58.7 /   -58.7 dBc  (bỏ qua < -81.8)  BỎ QUA
+H8    -90.9 /   -92.3 dBc  (bỏ qua < -84.1)  BỎ QUA
+H9    -70.1 /   -70.0 dBc  (bỏ qua < -86.1)  BỎ QUA
+Spur không hài (alias)  -148.1 @56 Hz /  -148.3 @56 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -110.1 @24000 Hz /  -111.3 @24000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H3 -32.7 / -32.7 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+--- config OFF, 5000 Hz: --set SW9=LO,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5
+product: dsp Engine @ 48000 Hz, latency 79 samples removed, controls {'drive': 0.0, 'output': 0.0, 'mix': 1.0, 'pot_R1': 0.5, 'pot_R23': 0.3, 'pot_R55': 0.5, 'pot_R56': 0.5, 'config': 5}
+Oracle config: board None | --set SW9=LO,R1A=0.5,R1B=0.5,R23=0.3,R55=0.5,R56=0.5 | --load OUT=600 | --rs 0 | --close - | core on | product controls {"pot_R1":0.5,"pot_R23":0.3,"pot_R55":0.5,"pot_R56":0.5,"config":5}
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -24 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_0.wav | B /tmp/gmk_4b_6wam562x/product_4b_0.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.7 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_0_lp.wav | B /tmp/gmk_4b_6wam562x/product_4b_0_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -94.7 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_0.wav | B /tmp/gmk_4b_6wam562x/product_4b_0.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -80.4 /   -80.4 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3   -109.2 /  -110.3 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4   -141.8 /  -142.1 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -160.9 @56 Hz /  -153.0 @11000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):  -142.1 @23000 Hz /  -156.9 @21000 Hz dBc
+=> BỎ QUA
+THD -24 dBu: BỎ QUA (KHÔNG phải PASS: mức quá nhỏ để kết luận; mọi hài dưới ngưỡng nghe, cần ít nhất một mức có hài trên ngưỡng)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -19 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_1.wav | B /tmp/gmk_4b_6wam562x/product_4b_1.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -70.9 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -82.3 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_1_lp.wav | B /tmp/gmk_4b_6wam562x/product_4b_1_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -71.2 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -90.0 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_1.wav | B /tmp/gmk_4b_6wam562x/product_4b_1.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -76.6 /   -76.6 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -64.0 /   -64.0 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -95.6 /   -95.6 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -146.8 @13000 Hz /  -107.6 @1000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):   -80.4 @23000 Hz /   -91.8 @23000 Hz dBc
+=> BỎ QUA
+THD -19 dBu: PASS (H3 -64.0 / -64.0 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+=== 4B vs 4A ORACLE (12000 samples @ 48000 Hz, 5000 Hz @ -4 dBu, Oracle 16x) ===
+--- full-band null (diagnostic, not gated) ---
+# diag # gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_2.wav | B /tmp/gmk_4b_6wam562x/product_4b_2.wav
+# diag Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+# diag Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+# diag Null (B-A re A rms)            -60.4 dB  PASS (ngưỡng -60)
+# diag Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -60.7 dB
+# diag verdict BỎ QUA
+--- null band-limited to 20000 Hz (gated) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_2_lp.wav | B /tmp/gmk_4b_6wam562x/product_4b_2_lp.wav
+Align: B trễ +0.00 mẫu (+0.000 ms), gain B/A +0.000 dB (đã bù)
+Gain tuyệt đối B/A +0.000 dB  BỎ QUA
+Null (B-A re A rms)            -68.5 dB  PASS (ngưỡng -60)
+Tỉ số phức B/A @5000 Hz +0.000 dB, pha -0.02°  pha BỎ QUA (< 5°); null sau bù gain+pha -71.1 dB
+=> BỎ QUA
+--- THD (4a vs 4b) ---
+# gmk 0.16.32 ear | A /tmp/gmk_4b_6wam562x/oracle_4a_2.wav | B /tmp/gmk_4b_6wam562x/product_4b_2.wav
+f0 5000.00 Hz | order: A dBc / B dBc
+H2    -68.0 /   -68.0 dBc  (bỏ qua < -60.0)  BỎ QUA
+H3    -32.5 /   -32.5 dBc  (bỏ qua < -67.0)  BỎ QUA
+H4    -83.6 /   -83.5 dBc  (bỏ qua < -72.0)  BỎ QUA
+H5   > fs/2 (25.0 kHz), không đo bậc này; xem dòng Spur
+H6   > fs/2 (30.0 kHz), không đo bậc này; xem dòng Spur
+H7   > fs/2 (35.0 kHz), không đo bậc này; xem dòng Spur
+H8   > fs/2 (40.0 kHz), không đo bậc này; xem dòng Spur
+H9   > fs/2 (45.0 kHz), không đo bậc này; xem dòng Spur
+Spur không hài (alias)  -123.1 @13000 Hz /   -82.5 @11000 Hz dBc  (bỏ qua < -80)  BỎ QUA
+# diag ultrasonic spur (> 20000 Hz):   -58.4 @23000 Hz /   -69.8 @23000 Hz dBc
+=> BỎ QUA
+THD -4 dBu: PASS (H3 -32.5 / -32.5 dBc trên ngưỡng nghe và khớp; mọi hài nghe được lệch < 1 dB)
+# diag negative control: config R4, the product with Output +1 dB: rejected, as it must be (gain +0.995 dB)
+# took 1508 s
+=> PASS audit-4b: 5 config(s) x 2 frequencies x 3 level(s), negative control rejected; NOT IN THIS EVIDENCE: config ALL

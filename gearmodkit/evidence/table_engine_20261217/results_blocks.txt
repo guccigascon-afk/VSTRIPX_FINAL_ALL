@@ -1,0 +1,81 @@
+# Tach khoi + thoi gian khong doi (17/12 toi). Chay trong thu muc nhap; 96 kHz mono, 1 nhan VM. NMR > 0 dB = nghe ra; khung = 43 ms.
+# cmd: BLK='[(0,1),(2,3)]' SW=1 python3 -B blktab.py jfetdi P1 2 4 256|128 0.02,0.08,0.2,0.35,0.5,0.65,0.8,0.92,1 0.05,0.43,0.73,0.97,1   (vi tri nup cham phan lon KHONG nam tren luoi)
+== N 256 quet 1
+nut 0.02 build 0.047s bad 0
+P1=0.05: NMR nhac -22 | xau nhat -10 (sine 30 +6) | khung -8 (sine 30 +6) | null te nhat -87 | bang 139..157 ns | Newton 211..539 | ra bien 0
+P1=0.43: NMR nhac -34 | xau nhat -12 (sine 30 +6) | khung -9 (sine 30 +6) | null te nhat -84 | bang 135..245 ns | Newton 207..839 | ra bien 0
+P1=0.73: NMR nhac -34 | xau nhat -9 (sine 30 +6) | khung -7 (sine 30 +6) | null te nhat -77 | bang 132..156 ns | Newton 193..439 | ra bien 0
+P1=0.97: NMR nhac -27 | xau nhat -10 (sine 30 +6) | khung -8 (sine 30 +6) | null te nhat -75 | bang 142..159 ns | Newton 217..652 | ra bien 886
+P1=1.0: NMR nhac -18 | xau nhat -9 (sine 30 +6) | khung -7 (sine 30 +6) | null te nhat -75 | bang 144..214 ns | Newton 312..767 | ra bien 1798
+== N 128 quet 1
+nut 0.02 build 0.009s bad 0
+P1=0.05: NMR nhac -7 | xau nhat +5 (sine 30 +6) | khung +7 (sine 30 +6) | null te nhat -74 | bang 133..176 ns | Newton 197..525 | ra bien 0
+P1=0.43: NMR nhac -11 | xau nhat +7 (sine 30 +6) | khung +9 (sine 30 +6) | null te nhat -73 | bang 134..160 ns | Newton 309..920 | ra bien 0
+P1=0.73: NMR nhac -13 | xau nhat +2 (sine 30 +6) | khung +6 (sine 30 +6) | null te nhat -70 | bang 131..187 ns | Newton 219..630 | ra bien 0
+P1=0.97: NMR nhac -4 | xau nhat +9 (sine 30 +6) | khung +11 (sine 30 +6) | null te nhat -72 | bang 129..191 ns | Newton 235..764 | ra bien 883
+P1=1.0: NMR nhac -12 | xau nhat +8 (sine 30 +6) | khung +10 (sine 30 +6) | null te nhat -74 | bang 135..152 ns | Newton 195..639 | ra bien 1797
+# cmd: opto.py (can dk emit vao ./opto truoc)
+opto +0 dBu: NMR xau nhat -999 null te nhat -159 | nen -1.4 dB | moi 116..173 ns | Newton 97..181
+opto +12 dBu: NMR xau nhat -999 null te nhat -146 | nen -7.9 dB | moi 114..159 ns | Newton 120..569
+opto +24 dBu: NMR xau nhat -999 null te nhat -148 | nen -17.6 dB | moi 115..153 ns | Newton 135..598
+# preamp 7 transistor, bang 2 truc N=512 (attack.py voi 512)
++5,2 dBu: 8 tin hieu tan cong NMR <= -29, khung <= -16 (N=256: +21)
+# cmd: RND=4 TAG=s python3 -B nn2.py mp573 P2 48,32 420 0.12039 0.12039
+vong 0 k 5 mau 443297 adam 36146 1.7e-06 lbfgs 1.8e-06 | sai so ho (dB) [-47.4]
+vong 1 k 5 mau 627621 adam 21529 2.5e-06 lbfgs 2.3e-06 | sai so ho (dB) [-47.9]
+vong 2 k 5 mau 812261 adam 19466 1.7e-06 lbfgs 1.9e-06 | sai so ho (dB) [-48.8]
+vong 3 k 5 mau 996901 adam 22069 1.7e-06 lbfgs 1.6e-06 | sai so ho (dB) [-49.6]
+P2=0.12039 +4 dBu: nhac -42 -50 -145 -107 -46 | tan cong xau nhat -42 (3 tones 1.2/2.6/6 kHz) khung -32 (cymbal noise 5-16 kHz) null -80
+P2=0.12039 +18 dBu: nhac -33 -47 -74 -59 -35 | tan cong xau nhat -24 (burst 400) khung -11 (burst 400) null -61
+P2=0.12039 +24 dBu: nhac -17 -21 -13 -28 +1 | tan cong xau nhat +19 (sine 30) khung +22 (sine 30) null -49
+   ns 696..962 (ty so 1.38) | Newton 406..2217
+# cmd: RND=4 TAG=m python3 -B nn2.py mp573 P2 64,32 600 0.05,0.08,0.12039,0.2,0.32,0.5,0.7,0.9 0.05,0.12039,0.4,0.5,0.9
+vong 0 k 5 mau 3546376 adam 28370 4.3e-06 lbfgs 3.7e-06 | sai so ho (dB) [-43.  -43.6 -43.3 -43.1 -41.3 -41.9 -43.4 -44.6]
+vong 1 k 5 mau 5022731 adam 16509 5.4e-06 lbfgs 2.8e-06 | sai so ho (dB) [-43.5 -44.7 -44.8 -44.5 -37.3 -36.2 -43.5 -44.6]
+vong 2 k 5 mau 6499827 adam 15826 7.8e-06 lbfgs 2.8e-06 | sai so ho (dB) [-45.2 -46.2 -46.4 -45.9 -42.9 -42.5 -45.9 -46.7]
+vong 3 k 5 mau 7976938 adam 16409 3.2e-06 lbfgs 2.6e-06 | sai so ho (dB) [-47.1 -47.4 -47.3 -47.4 -39.  -36.8 -45.1 -48.5]
+P2=0.05 +4 dBu: nhac -35 -43 -74 -63 -41 | tan cong xau nhat -35 (3 tones 1.2/2.6/6 kHz) khung -17 (cymbal noise 5-16 kHz) null -78
+P2=0.05 +18 dBu: nhac -19 -38 -22 -39 -28 | tan cong xau nhat +19 (sine 30) khung +23 (sine 30) null -44
+P2=0.05 +24 dBu: nhac -10 -15 -8 -28 +6 | tan cong xau nhat +14 (square 110) khung +26 (bass+snare) null -35
+   ns 576..826 (ty so 1.44) | Newton 345..1548
+P2=0.12039 +4 dBu: nhac -47 -56 -999 -90 -48 | tan cong xau nhat -47 (3 tones 1.2/2.6/6 kHz) khung -25 (cymbal noise 5-16 kHz) null -80
+P2=0.12039 +18 dBu: nhac -26 -34 -30 -47 -36 | tan cong xau nhat -16 (burst 400) khung -2 (burst 400) null -61
+P2=0.12039 +24 dBu: nhac -14 -17 -11 -28 -0 | tan cong xau nhat +17 (sine 30) khung +20 (sine 30) null -36
+   ns 633..843 (ty so 1.33) | Newton 394..1605
+P2=0.4 +4 dBu: nhac -39 -48 -145 -85 -55 | tan cong xau nhat -39 (3 tones 1.2/2.6/6 kHz) khung -26 (cymbal noise 5-16 kHz) null -82
+P2=0.4 +18 dBu: nhac -8 -20 -9 -28 +3 | tan cong xau nhat +19 (sine 30) khung +22 (sine 30) null -54
+P2=0.4 +24 dBu: nhac -11 -18 -17 -22 +11 | tan cong xau nhat +28 (sine 30) khung +31 (sine 30) null -39
+   ns 741..931 (ty so 1.26) | Newton 414..1807
+P2=0.5 +4 dBu: nhac -46 -53 -999 -90 -53 | tan cong xau nhat -43 (burst 400) khung -21 (cymbal noise 5-16 kHz) null -81
+P2=0.5 +18 dBu: nhac -15 -13 -7 -25 +1 | tan cong xau nhat +19 (sine 30) khung +22 (sine 30) null -53
+P2=0.5 +24 dBu: nhac -11 -16 -17 -21 +10 | tan cong xau nhat +28 (sine 30) khung +31 (sine 30) null -40
+   ns 753..918 (ty so 1.22) | Newton 417..1549
+P2=0.9 +4 dBu: nhac -25 -35 -27 -45 -28 | tan cong xau nhat -25 (3 tones 1.2/2.6/6 kHz) khung -10 (cymbal noise 5-16 kHz) null -64
+P2=0.9 +18 dBu: nhac -10 -14 -11 -16 +10 | tan cong xau nhat +15 (sine 30) khung +21 (sine 30) null -47
+P2=0.9 +24 dBu: nhac -15 -15 -18 -19 +1 | tan cong xau nhat +37 (sine 30) khung +41 (sine 30) null -34
+   ns 745..1159 (ty so 1.56) | Newton 435..2474
+# do phang, xen ke 30 lan moi tin hieu: ty so cham nhat/nhanh nhat MP573 1,05 | JFET DI 1,09 | preamp 1,10 ; cung mot tin hieu tu lech 1,4-1,8 (nhieu VM)
+
+# DOI CHUNG 17/12 dem. (a) mang 64,48, con lai y nhu luot TAG=s
+vong 0 k 5 mau 443297 adam 16728 6.3e-06 lbfgs 3.6e-06 | sai so ho (dB) [-41.3]
+vong 1 k 5 mau 627881 adam 17291 3.6e-06 lbfgs 3.7e-06 | sai so ho (dB) [-44.3]
+vong 2 k 5 mau 812521 adam 15202 3.7e-06 lbfgs 3.2e-06 | sai so ho (dB) [-44.5]
+vong 3 k 5 mau 997161 adam 16808 3.1e-06 lbfgs 3.2e-06 | sai so ho (dB) [-46.2]
+P2=0.12039 +4 dBu: nhac -48 -54 -36 -82 -61 | tan cong xau nhat -36 (cymbal noise 5-16 kHz) khung -15 (cymbal noise 5-16 kHz) null -80
+P2=0.12039 +18 dBu: nhac -34 -36 -22 -49 -35 | tan cong xau nhat -20 (burst 400) khung -7 (burst 400) null -55
+P2=0.12039 +24 dBu: nhac -12 -20 -8 -24 +4 | tan cong xau nhat +20 (sine 30) khung +24 (sine 30) null -43
+   ns 982..2604 (ty so 2.65) | Newton 403..3162
+
+# (b) LEV=0: bo trong so ha tin hieu to
+vong 0 k 5 mau 443297 adam 20076 9.8e-05 lbfgs 1.2e-05 | sai so ho (dB) [-43.7]
+vong 1 k 5 mau 627933 adam 22671 3.2e-05 lbfgs 1.1e-05 | sai so ho (dB) [-44.3]
+vong 2 k 5 mau 812573 adam 20808 1.7e-05 lbfgs 9.1e-06 | sai so ho (dB) [-46.5]
+vong 3 k 5 mau 997213 adam 23325 3.5e-05 lbfgs 7.6e-06 | sai so ho (dB) [-44.1]
+P2=0.12039 +4 dBu: nhac -41 -54 -160 -86 -47 | tan cong xau nhat -41 (3 tones 1.2/2.6/6 kHz) khung -37 (burst 400) null -80
+P2=0.12039 +18 dBu: nhac -28 -38 -26 -44 -33 | tan cong xau nhat -19 (burst 400) khung -5 (burst 400) null -59
+P2=0.12039 +24 dBu: nhac -15 -20 -11 -27 +2 | tan cong xau nhat +999 (sine 30) khung +999 (sine 30) null 999
+   ns 707..1857 (ty so 2.63) | Newton 643..3070
+
+# (c) mang + n buoc Newton khong ham: n = 1,2,3 deu hong ngay o +4 dBu. Do nhay diem dau (sai so ngo ra trung binh sau 1 buoc, P2 = 0,12): 1 mV -51 dB, 3 mV -4 dB, 10 mV +20 dB
+# (d) JFET DI, 6 vi tri num khac, muc -20,-13,0,+3,+6: xau nhat NMR -4, khung -2 (sine 30 Hz, +3 dBu); do luc may ban nen bo so ns
+P1=0.03: -7 / -3 | 0.11: -6 / -3 | 0.27: -4 / -2 | 0.58: -6 / -3 | 0.87: -4 / -2 | 0.96: -6 / -4

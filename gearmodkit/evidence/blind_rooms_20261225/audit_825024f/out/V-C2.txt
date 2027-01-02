@@ -1,0 +1,13 @@
+rc 2 logged S001 [web] B/patent/US9zz BLOCKED - tool=kit-fetch evidence=sources/ev/S001.txt sha=4b522a787451
+BLOCKED B/patent/US9zz: direct:302:0B:sent on to B/other wayback:404:0B
+NEXT (mandatory, no NOT_FOUND from a blocked page): open it in the built-in browser / Chrome, save the page text + a screenshot, then `gmk.py sources attach web B/patent/US9zz --text FILE [--shot PNG] --quote "verbatim line" --root /home/claude/scratchV/tmpmrooxip2/p`
+
+--- the printed NEXT command, followed to the letter
+rc 0 logged S002 [web] B/patent/US9zz#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S002.txt sha=2286bfac1eb8
+
+--- without quote
+rc 0 logged S003 [web] B/patent/US9zz#browser OPENED NOT_FOUND tool=browser evidence=sources/ev/S003.txt sha=2286bfac1eb8
+
+S001	web	B/patent/US9zz	BLOCKED	2026-12-26	sources/ev/S001.txt	4b522a787451eeb1f798bea1da5689e0b7f612882b434b3e648487a86ea46989	-	tool=kit-fetch
+S003	web	B/patent/US9zz#browser	OPENED	2026-12-26	sources/ev/S003.txt	2286bfac1eb810bcb3e83dc5bfdfb1d3fb7ac15c3f5ff3b0ed9e09b5a4044091	NOT_FOUND	tool=browser
+

@@ -1,0 +1,5 @@
+# 2026-12-25T09:11:52Z cwd=/home/claude/lanes HEAD=361d2d4 dirty=0
+$ apt-get install -y netgen-lvs
+E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 22182 (apt-get)
+E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?
+rc=100

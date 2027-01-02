@@ -1,0 +1,2 @@
+$ python3 handscripts/merge_bjt.py dl/pn100a_hfe.csv dl/pn100a_vbe.csv dl/2n3391a.csv 354
+rc=0

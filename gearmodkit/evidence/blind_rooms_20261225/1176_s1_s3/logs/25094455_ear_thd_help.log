@@ -1,0 +1,13 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py ear --help
+usage: gmk.py ear ...
+  gmk.py ear A B [--sum] [--null DB] [--align | --lag N] [--abs-gain] [--no-fr] [--ch N]
+                                     B against reference A, verdict per row of the ear table (AGENTS.md):
+                                     A,B = FR csv (f,dB[,deg]) or WAV pair (same input, same rate) or --thd WAV pair.
+                                     THD sweep csv (in_dbu,h2..h7 from `spice thd`, or a target typed from a manual:
+                                     in_dbu,thd_pct | in_dbu,thd_max_pct): harmonic rule per level, even/odd flip, THD vs spec.
+                                     WAV: always prints lag, gain and polarity of B; --align removes lag + gain first
+                                     (captures, oversampled DSP); --lag N: known latency, no search (sine stimulus).
+                                     --abs-gain: B/A gain is part of the verdict (same stimulus, same units: 4b vs 4a).
+                                     --no-fr: no FR rows (sine stimulus: B/A at harmonic bins is not a response).
+                                     Polarity is reported, never removed.
+rc=0

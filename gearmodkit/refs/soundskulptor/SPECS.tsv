@@ -1,0 +1,217 @@
+# Manufacturer "Specs" tab of each product page (grade=spec). Fetched 2026-12-14. Cells copied as published (short numeric table).
+page_url	measure	conditions	value
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Typical values measured with an HP8903A Audio Analyser, a Fluke 187 multimeter and a Tektronix 475 oscilloscope.		
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Measurement	Conditions	Value
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Open loop gain	@20Hz	118dB
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Bandwidth	Gain=+40dBDeviation=-3dB	DC to 64KHz
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Slew rate		5V/us
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Input bias current		0.5uA
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	EIN	Input resistor : 22ΩBandwidth=0-30KHz	1uV or -118dBu
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Max output voltage	Supply ±18VRL=150Ω	23.5dBu
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Peak output current		±250mA
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Supply voltage		±15V to ±24V
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Iddle current		20-25mA
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Typical values measured with an HP8903A Audio Analyser, a Fluke 187 multimeter a Tektronix MSO2012 oscilloscope.		
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Measurement	Conditions	Value
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Open loop gain	@20Hz	120dB
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Bandwidth	Gain=+40dBDeviation=-3dB	DC to 290KHz
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Slew rate		25V/us
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Input bias current		2.4uA
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	EIN	Input resistor : 22ΩBandwidth=0-30KHz	-131dBu
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Max output voltage	Supply ±24VRL=150Ω	25.6dBu
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Peak output current		±250mA
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Supply voltage		±15V to ±24V
+https://www.soundskulptor.com/en/accessories/17-83-sk25sk99-discrete-op-amp.html	Iddle current	Supply ±24V	20-25mA
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Idle supply current	No input signal	V+ : +65mAV- : -60 mA
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Input impedance	f=1kHz	14 kΩ
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Maximum input level	defined by input transformer	> +25 dBu
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Maximum output level before clip	f=1kHz	+28 dBu
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Minimum gain		- ∞
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Maximum gain		+40 dB
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Frequency response	Deviation=+/-1dB	10 Hz - 20 kHz
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Attack time		from 5 to 20 ms
+https://www.soundskulptor.com/en/dynamics/10-33-la502-optical-compressor-for-500-series.html	Release time		60mS for 50% release 1s or more for 100% release
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Noise	input shunted with a 50Ω resistorLow pass @30kHz	<-93 dBu
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Maximum output level before clip	f=1kHz	+27.5 dBu
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Dynamic range		>120 dB
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Frequency response	Deviation=+/-0.2 dB	10Hz - 100kHz
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Idle supply current	No input signal	V+ : +130 mAV- : -125 mA
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Input impedance	f=1kHz	24 kΩ
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Maximum input level		+27.5 dBu
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	Output impedance		50Ω
+https://www.soundskulptor.com/en/dynamics/15-41-cp4500-stereo-bus-compressor-for-500-series.html	THD + Noise f=1kHz	without gain reduction	< 0.005%
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Noise	Gain 0dBGain 0dB, A weighted	< -82 dBu
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Maximum output level before clip	f=1kHz	+26.5 dBu
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Frequency response	Deviation +/-1 dB	10Hz - 28kHz
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Idle supply current	No input signal	V+ : +105 mAV- : -97 mA
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Input impedance	f=1kHz	10 kΩ
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	Output impedance		< 80Ω
+https://www.soundskulptor.com/en/dynamics/16-43-cp554-diode-bridge-compressor-mono-for-500-series.html	THD + Noise f=1kHz	without gain reduction	< 0.02%
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Idle supply current	No input signal	V+ : +125 mAV- : -125 mA
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Input impedance	IN varying from 0 to 10	4.5 to 15 kΩ
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Maximum input level	defined by the IN potentiometer	No limit
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Maximum output level before clip	No gain reduction	+27.5 dBu
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Frequency response	Deviation=+/-0.2dB	20 Hz - 20 kHz
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Attack time	Slow/Fast	10 mS / 1.2mS
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Release time		From 50 mS to 1 S
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Ratio	Limit OFF	From 1.2 to 3.5
+https://www.soundskulptor.com/en/dynamics/21-67-mu524-vari-mu-tube-compressor-for-500-series.html	Ratio	Limit ON	From 1.5 to 7
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Idle supply current	No input signal	V+ : +70mAV- : -65 mA
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Input impedance	f=1kHz	13 kΩ
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Maximum input level	defined by input transformer	+20 dBu
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Maximum output level before clip	f=1kHz	+27 dBu
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Minimum gain		- ∞
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Maximum gain		+42 dB
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Frequency response	Deviation=+/-1dB	6 Hz - 27 kHz
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Total harmonic distortion (THD) f=1kHz	without gain reduction	< 0.05%
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	with gain reduction	< 0.1%	
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	DIST Button ON	3%	
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Attack time		from 20 us to 20 ms
+https://www.soundskulptor.com/en/dynamics/5-9-cp5176-fet-compressor-for-the-500-series.html	Release time		from 50 ms to 1.5 s
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Idle supply current	No input signal	V+ : +155 mAV- : -145 mA
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Input impedance	f=1kHz	14 kΩ
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Maximum input level	defined by input transformer	> +25 dBu
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Maximum output level before clip	f=1kHz	+28 dBu
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Minimum gain		- ∞
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Maximum gain		+35 dB
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Frequency response	Deviation < +/-0.5dB	10 Hz - 20 kHz
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Attack time		from 5 to 20 ms
+https://www.soundskulptor.com/en/dynamics/58-110-la502t-tube-optical-compressor-for-500-series.html	Release time		60mS for 50% release 1s or more for 100% release
+https://www.soundskulptor.com/en/eq-s/11-35-eqp501-passive-equalizer-for-500-series.html	Iddle supply current	No input signal	I = +/- 40mA
+https://www.soundskulptor.com/en/eq-s/11-35-eqp501-passive-equalizer-for-500-series.html	Input impedance	f=1kHz on XLR	20kΩ
+https://www.soundskulptor.com/en/eq-s/11-35-eqp501-passive-equalizer-for-500-series.html	Maximum input level	on input XLR	+25dBu
+https://www.soundskulptor.com/en/eq-s/11-35-eqp501-passive-equalizer-for-500-series.html	Maximum output level before clip	on output XLR	+27dBu
+https://www.soundskulptor.com/en/eq-s/11-35-eqp501-passive-equalizer-for-500-series.html	Frequency response graphs		
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Iddle supply current	No input signal	I = +/- 40mA
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Input impedance	f=1kHz on XLR	20kΩ
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Maximum input level	on input XLR	+25dBu
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Maximum output level before clip	on output XLR	+26dBu
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	High Freq maximum boost/cut		+/-16dB
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Mid Freq maximum boost/cut		+/-18dB
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	Low Freq maximum boost/cut		+/-16dB
+https://www.soundskulptor.com/en/eq-s/4-7-eq573-ii-equaliser-for-the-series-500.html	High pass filter attenuation		-18dB/octave
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Mesure	Conditions	Valeur
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Idle supply current	No input signal	V+ : 2x +54mAV- : 2x -54 mA
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Input impedance	f=1kHz	30 kΩ
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Maximum input level		+28 dBu
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Maximum output level before clip	f=1kHz	+27.5 dBu
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Maximum Cut/Boost	f=1kHz, Narrow band	+/-14 dB
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Maximum Cut/Boost	f=1kHz, Broad band	+/-13.5 dB
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Frequency response	Deviation=+/-1dB	5 Hz - >100 kHz
+https://www.soundskulptor.com/en/eq-s/52-96-eq250-stereo-parametric-equalizer-for-500-series.html	Signal to noise ratio	Cut/Boost pots at 0	>99 dB
+https://www.soundskulptor.com/en/eq-s/54-102-eq531t-tube-equalizer-for-500-series.html	Iddle supply current	No input signal	I = +/- 165mA
+https://www.soundskulptor.com/en/eq-s/54-102-eq531t-tube-equalizer-for-500-series.html	Input impedance	f=1kHz on XLR	22kΩ
+https://www.soundskulptor.com/en/eq-s/54-102-eq531t-tube-equalizer-for-500-series.html	Maximum input level	on input XLR	+27dBu
+https://www.soundskulptor.com/en/eq-s/54-102-eq531t-tube-equalizer-for-500-series.html	Maximum output level before clip	on output XLR	+28dBu
+https://www.soundskulptor.com/en/eq-s/54-102-eq531t-tube-equalizer-for-500-series.html	Frequency response graphs		
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Iddle supply current	No input signal	V+ : +92mAV- : -92mA
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Input impedance	f=1kHz	300Ω, 1200Ω and 10kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Maximum input level	Line input	unlimited
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Maximum output level before clip	f=1kHz	+27dBu
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Minimum gain		0dB
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Maximum gain		+70dB (+76dB in 300 Ohms)
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	EIN	Zin=0ΩBandwidth=0-30kHz	-126.5dBu
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	Frequency response	Gain=+40dB Zin=150ΩDeviation < 1dB	10Hz-50kHz
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+40dB	< 0.008%
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	DI input impedance		> 1MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	DI gain range		-22dB to +48dB
+https://www.soundskulptor.com/en/mic-preamps-di/1-1-mp573-microphone-preamplifier-for-the-500-series.html	DI max input level		+15dBu
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Iddle supply current	No input signal	I = +/- 72mA
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Input impedance	PASSIVE	140kΩ @1kHz
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Input impedance	TUBE	1.5MegΩ @1kHz
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Input impedance	FET	3.2MegΩ @1kHz
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Maximum input level	PASSIVE & FET	>21dBu @20Hz (1% THD)
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Maximum input level	TUBE	>16dBu @20Hz (1% THD)
+https://www.soundskulptor.com/en/mic-preamps-di/14-39-di503j-triple-di-passive-tube-fet-re-amp-for-500-series.html	Maximum output level before clip	PREAMP ON	>+21dBu
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Iddle supply current	No input signal	V+ : +85mAV- : -82mA
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Input impedance	f=1kHz	300Ω, 1200Ω and 6kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Maximum output level before clip	f=1kHz	+27.6dBu
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Maximum gain		+60dB (+66dB on 300 Ohms)
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Equivalent input noise (EIN)	Zin=0ΩBandwidth=20-30kHz	-127dBu
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	Frequency response	Gain=+40dB Zin=150ΩDeviation < 1dB	5Hz-27kHz
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+40dB	< 0.015%
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+60dB	< 0.07%
+https://www.soundskulptor.com/en/mic-preamps-di/18-47-ab528-microphone-preamplifier-for-the-500-series.html	DI input impedance		> 1.5MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Iddle supply current	No input signal	V+ : +51 mAV- : -47 mA
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Input impedance	f=1kHz	1.4 kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Maximum input level		+22 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Maximum output level before clip	f=1kHz	+26 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Minimum gain		-15 dB
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Maximum gain		+67 dB
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	EIN	Zin=0ΩBandwidth=0-30kHz	-129 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	Frequency response	Gain=+40dB Deviation < 1dB	10 Hz - 70 kHz
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+40dB	< 0.007%
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	DI input impedance		> 1 MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	DI gain range		-33 dB to +45 dB
+https://www.soundskulptor.com/en/mic-preamps-di/3-5-mp599-microphone-preamplifier-for-the-500-series.html	DI max input level		+15 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Iddle supply current	No input signal	V+ : +44 mAV- : -40 mA
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Input impedance	f=1kHz	1.4 kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Maximum input level		+20 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Maximum output level before clip	f=1kHz	+27 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Minimum gain		-12 dB
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Maximum gain		+70 dB
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	EIN	Zin=0ΩBandwidth=0-30kHz	-129dBu
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	Frequency response	Gain=+40dB Deviation < 1dB	10Hz-40kHz
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+40dB	< 0.007%
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	DI input impedance		> 1MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	DI gain range		-30dB to +48dB
+https://www.soundskulptor.com/en/mic-preamps-di/53-100--mp512-microphone-preamplifier-for-the-500-series.html	DI max input level		+15dBu
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Idle supply current		V+ : +140 mAV- : -140 mA
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Input impedance of mic input	f=1kHz	1.2 kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Maximum input level	Pad on	> +26 dBu @ 30 Hz
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Maximum output level before clipping	f=1kHz	+27 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Minimum gain		- ∞
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Maximum gain		+70 dB
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Frequency response	Deviation=+/-1dB	8 Hz - 36 kHz
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	Total harmonic distortion (THD)	f = 1kHz, Gain = +40 dB	< 0.04%
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	DI input impedance		1 MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	DI gain range		- ∞ to +53dB
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	DI max input level before clipping		> +26 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/56-108-mp566-ii-tube-microphone-preamplifier-for-the-500-series.html	High Pass Filter frequency range		12Hz to 320Hz
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Iddle supply current	No input signal	V+ : +51 mAV- : -50 mA
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Input impedance	PAD off, f=1kHzPAD On, f=1kHz	1.4 kΩ20 kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Maximum input level		+23 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Maximum output level before clip	f=1kHz	+27 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Minimum gain		-∞
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Maximum gain		+70 dB
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	EIN	Zin=0Ω, Z weighting	-128 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	Frequency response	Gain=+40dB Deviation < 1dB	2 Hz - 70 kHz
+https://www.soundskulptor.com/en/mic-preamps-di/60-112-mp4500-microphone-preamplifier-for-the-500-series.html	THD	f=1kHzGain=+40dB	< 0.0011%
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Idle supply current		V+ : +155 mAV- : -155 mA
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Input impedance of mic input	f=1kHz	1.5 kΩ
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Maximum input level		> +20 dBu @ 30 Hz
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Maximum output level before clipping	f=1kHz	+26 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Minimum gain		- ∞
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Maximum gain	HIGH	+68 dB
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	MID	+48 dB	
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	LOW	+28 dB	
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Frequency response	Deviation=+/-1dB	15 Hz - 30 kHz
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	Total harmonic distortion (THD)	f = 1kHz, Gain = +40 dB, Out level = +10dBu	< 0.04%
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	EIN	Zin = 0Ω, Bandwidth=0-30kHz	-125 dBu
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	DI input impedance		1 MΩ
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	DI gain range		- ∞ to +53dB
+https://www.soundskulptor.com/en/mic-preamps-di/8-29-mp566-tube-microphone-preamplifier-for-the-500-series.html	DI max input level before clipping		+13 dBu
+https://www.soundskulptor.com/en/microphones/23-65-sk49-multi-patern-tube-microphone.html	Output impedance		200Ω
+https://www.soundskulptor.com/en/microphones/23-65-sk49-multi-patern-tube-microphone.html	Maximum SPL	f=1kHz, Dist<1%	130dB
+https://www.soundskulptor.com/en/microphones/23-65-sk49-multi-patern-tube-microphone.html	Self noise	A weighted	3.8uV-20dBA
+https://www.soundskulptor.com/en/microphones/23-65-sk49-multi-patern-tube-microphone.html	Sensitivity		-35dB re 1 V at 1 Pa (18mV @ 94dB)
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Idle supply current	No input signal	V+ : +110 mAV- : -110 mAV48 : 1 mA
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Input impedance		22 kΩ
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Maximum input level		+22 dBu
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Maximum output level before clip		+22 dBu
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Max gain	BOOST offBOOST on	+36 dB+56 dB
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Low cut frequency range	@-3dB	110 Hz - 10 kHz
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	High cut frequency range	@-3dB	220 Hz - 20 kHz
+https://www.soundskulptor.com/en/other-effects/50-92-true-grit-tube-saturator-for-500-series.html	Frequency response	BOOST offBOOST on	8 Hz to 30 kHz8 Hz to 18 kHz
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Input impedance	Phase to ground	15 kΩ
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Maximum input level	on differential inputs	+26.5 dBu
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Maximum output level	on differential outputs	+26.5 dBu
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Minimum gain		- 63 dB
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Maximum gain		0 dB or +12dB
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Frequency response	Deviation < -1dB	DC to 250 kHz
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Total harmonic distortion (THD) + N	f=1kHz	too low for the HP8903A
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Headphone amp frequency response	Deviation < -1dB	1Hz to >250 kHz
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Headphone amp output power	R load = 33 ohms	1165 mW
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Headphone amp output power	R load = 66 ohms	950 mW
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Headphone amp output power	R load = 132 ohms	580 mW
+https://www.soundskulptor.com/en/other-studio-devices/7-26-mc624-monitor-controller.html	Headphone amp THD + N	f=1kHz	too low for the HP8903A

@@ -1,0 +1,38 @@
+python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/TS500_R1.net sources/read2.net
+# cmd: python3 -I ../../kit/gear-mod-kit/kit/tools/extra/s1_check.py lvs netlist/TS500_R1.net sources/read2.net
+# netlist netlist/TS500_R1.net sha256 82a5acf7
+# netlist sources/read2.net sha256 9eb76dd8
+Number of nets: 97 **Mismatch**            |Number of nets: 95 **Mismatch**
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top
+Net: C34R                                  |Net: W11
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |  NP_R_1200_1_2/(p0|p1) = 1
+  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p6 =  |  NP_C_1_5e_07_1_2/(p0|p1) = 1
+  NP_C_2_2e_08_1_2/(p0|p1) = 1             |  NP_C_6_8e_08_1_2/(p0|p1) = 1
+                                           |  NP_C_1e_07_1_2/(p0|p1) = 1
+                                           |  NP_C_3_3e_08_1_2/(p0|p1) = 1
+                                           |  NP_C_1_5e_08_1_2/(p0|p1) = 2
+                                           |  NP_C_2_2e_08_1_2/(p0|p1) = 2
+                                           |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+                                           |  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_
+                                           |  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p5 =
+                                           |  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p6 =
+                                           |
+Net: C33R                                  |(no matching net)
+  PP_DG412_DG412_1_10_11_14_15_16_2_3_6_7_ |
+  PP_BUSSED_RN_10M_2_3_4_5_6_7_8_COM/p5 =  |
+  NP_C_1_5e_08_1_2/(p0|p1) = 1             |
+                                           |
+Net: HBBM                                  |(no matching net)
+  NP_C_1_5e_07_1_2/(p0|p1) = 1             |
+  NP_C_6_8e_08_1_2/(p0|p1) = 1             |
+  NP_C_1e_07_1_2/(p0|p1) = 1               |
+  NP_C_3_3e_08_1_2/(p0|p1) = 1             |
+  NP_C_1_5e_08_1_2/(p0|p1) = 1             |
+  NP_C_2_2e_08_1_2/(p0|p1) = 1             |
+  NP_R_1200_1_2/(p0|p1) = 1                |
+Netlists do not match.
+Netlists do not match.
+Result: Netlists do not match.
+=> FAIL lvs
+rc=1

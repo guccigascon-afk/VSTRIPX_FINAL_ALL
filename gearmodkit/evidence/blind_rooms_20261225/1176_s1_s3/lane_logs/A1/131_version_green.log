@@ -1,0 +1,10 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py version
+HEAD 41909ed dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+version: 1176: `sources add` with an id in use replaced the row and its sha256 in silence: what cited the id now rests on another file
+  PASS  NEG same id, the file changed: refused, old sha named, row untouched
+  PASS  NEG same id, another file: refused, old sha named, row untouched
+  PASS  NEG same id, a bare URL: refused, old sha named, row untouched
+  PASS  NEG --new-version without a reason
+  PASS  --new-version "<reason>": replaced, the old sha and the reason stay in the row
+=> PASS (0 failed)
+rc=0

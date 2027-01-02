@@ -1,0 +1,31 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/extra/pdf_curve.py list dl/2sk170_toshiba.pdf --page 3
+line points width x0 y0 x1 y1 (from the top left corner)
+#3 89 0.06 85.6 30.7 97.5 44.9
+#4 41 0.06 70.1 30.6 83.3 44.9
+#5 24 0.06 74.2 33.9 79.3 41.7
+#6 34 0.06 122.0 31.0 133.9 44.7
+#7 13 0.06 125.9 34.1 129.7 36.3
+#8 12 0.06 125.9 39.1 129.9 41.5
+#9 8 0.06 134.6 31.1 148.5 44.7
+vertical x: 
+horizontal y: 
+image 58 106 269 157: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 157 269 208: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 208 269 259: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 106 517 157: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 157 517 208: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 208 517 258: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 338 269 399: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 399 269 459: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 459 269 519: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 338 514 398: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 398 514 458: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 458 514 519: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 574 269 634: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 634 269 694: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 58 694 269 754: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 574 517 634: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 634 517 694: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+image 301 694 517 754: a graph inside it is a scan, `read` cannot see it (WebPlotDigitizer)
+numbers text@x,y: 3@297.6,796.4
+rc=0

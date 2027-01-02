@@ -1,0 +1,7 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py stage check S0 --root MP573
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          PASS
+current     S1
+=> PASS
+rc=0

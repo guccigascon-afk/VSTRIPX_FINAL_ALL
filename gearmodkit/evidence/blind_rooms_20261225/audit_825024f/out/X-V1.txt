@@ -1,0 +1,4 @@
+    f0, f1, n = opt['--f'].split(':'); f0, f1, n = float(f0), min(float(f1), 0.499 * fs), int(n)
+    ^^^^^^^^^
+ValueError: not enough values to unpack (expected 3, got 1)
+nonlinear core small signal at 1 kHz -7.8843 dB

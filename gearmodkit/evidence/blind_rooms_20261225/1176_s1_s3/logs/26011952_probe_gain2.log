@@ -1,0 +1,6 @@
+$ python3 ../handscripts/probe_gain.py
+{} [(20, np.float32(29.12)), (100, np.float32(29.12)), (200, np.float32(29.12)), (400, np.float32(29.12)), (800, np.float32(29.12)), (1500, np.float32(29.12)), (1980, np.float32(29.12))]
+{'pot_R1': 0, 'pot_R23': 1} [(20, np.float32(44.28)), (100, np.float32(44.27)), (200, np.float32(44.27)), (400, np.float32(44.27)), (800, np.float32(44.27)), (1500, np.float32(44.27)), (1980, np.float32(44.26))]
+{'pot_R1': 0, 'pot_R23': 1, 'config': 5} [(20, np.float32(44.28)), (100, np.float32(44.28)), (200, np.float32(44.27)), (400, np.float32(44.27)), (800, np.float32(44.27)), (1500, np.float32(44.27)), (1980, np.float32(44.27))]
+{'pot_R1': 0, 'pot_R23': 1, 'pot_R55': 1, 'pot_R56': 1, 'config': 4} [(20, np.float32(45.17)), (100, np.float32(45.17)), (200, np.float32(45.17)), (400, np.float32(45.17)), (800, np.float32(45.17)), (1500, np.float32(45.17)), (1980, np.float32(45.17))]
+rc=0

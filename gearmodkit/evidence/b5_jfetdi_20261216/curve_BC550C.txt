@@ -1,0 +1,5 @@
+# curve-check BC550C card sha256 7ba03389 csv /working_dir/c_bc4a9c285811bc79/tmp/slim_r6/kit/models/curves/BC550C_vbe_hfe.csv sha256 b379cc5b method table
+# kind bjt | max-err - | 1 points | models spice/models.lib
+# max_rel_err = 1.73% | median_rel_err = 1.73%
+# hFE: max_rel_err = 4.46% | median_rel_err = 4.46%
+=> PASS

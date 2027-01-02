@@ -1,0 +1,8 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py blocked
+HEAD 8713e3c dirty:  M gearmodkit/kit/stages/S0_init.md  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+blocked: all three rooms: the network of the machine refused every maker; the kit said "read it with your web connector" and not how, above all for a PDF
+  PASS  a PDF: the connector call that gives the original file, then the attach line, URL quoted for the shell
+  PASS  a page: the call for its text; the quote you gave is kept
+  PASS  NEG a refused fetch is still a BLOCKED row without a result
+=> PASS (0 failed)
+rc=0

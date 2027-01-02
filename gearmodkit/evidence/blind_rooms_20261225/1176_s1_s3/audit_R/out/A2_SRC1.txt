@@ -1,0 +1,42 @@
+## add crlf (0, 'added a (file, sha=f02ee466) -> p/sources/manifest.tsv')
+## refetch crlf url (0, 'restored a: sources/a.html, sha256 as recorded')
+## refetch crlf file (0, 'a: sources/a.html is there, sha256 as recorded')
+## refetch id twice (0, '')
+## check short upper sha (0, 'sources PASS (1 entries)')
+## re-add short sha (0, 'updated a (file, sha=f02ee466) -> p/sources/manifest.tsv')
+## id path trick (1, 'FAIL ../../../esc: another version: recorded sha256 000000000000, this one is f02ee466bab8 (kept as sources/ev/_pending/_esc_14063fa0.bin, ../../../esc unchanged). Read it; to use it: `gmk.py sources add _esc_2 sources/ev/_pending/_esc_14063fa0.bin --page <N> --root p`')
+False [] []
+## target ../out.txt (1, 'FAIL z: ../out.txt is outside the project')
+False False
+## target sources/../../out.txt (1, 'FAIL z: sources/../../out.txt is outside the project')
+False False
+## target /tmp/out_abs.txt (1, 'FAIL z: /tmp/out_abs.txt is outside the project')
+False False
+## base rc 0 LOGGED [('https://maker.example/MP573#browser', 'OPENED', 'FOUND')] | logged S001 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=8af446633ca5
+## redirect home rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: it was sent on to https://maker.example/: to log that page, put this URL before the file. Not logged.
+## redirect other page rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: it was sent on to https://maker.example/other-product: to log that page, put this URL before the file. Not logged.
+## soft 404 text rc 0 no row [] | logged S002 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=e87de5c733bb
+## statusCode "404 Not Found" rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: HTTP 404 Not Found. Not logged.
+## metadata.error rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: Not Found. Not logged.
+## metadata.pageStatusCode 404 rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: HTTP 404. Not logged.
+## metadata.status 404 rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: HTTP 404. Not logged.
+## top http.status 404 rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: HTTP 404. Not logged.
+## response.code 403 rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: HTTP 403. Not logged.
+## blocked:true rc 0 no row [] | logged S003 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=c3815b576383
+## warning cached rc 0 no row [] | logged S004 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S004.txt sha=b07370636683
+## two JSON objects jsonl rc 0 no row [] | logged S005 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S005.txt sha=362ca04c1530
+## summary field as text rc 1 no row [] | FAIL https://maker.example/MP573 was not opened: no text of the page in the result. Not logged.
+## LLM answer content rc 0 no row [] | logged S006 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S006.txt sha=082188e78107
+## extract w/o url + url named rc 0 no row [] | logged S007 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S007.txt sha=d5b725f9a303
+## search result w/ text field rc 0 no row [] | logged S008 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S008.txt sha=c46e769b1a2f
+## text file with other url named rc 0 LOGGED [('https://maker.example/invented#browser', 'OPENED', 'FOUND')] | logged S009 [web] https://maker.example/invented#browser OPENED FOUND tool=browser evidence=sources/ev/S009.txt sha=a5d9161d3985
+## folder invents URL rc 1 [] FAIL no URL for this file (readme.txt): put the URL before it. Not logged.
+## two pages, quote of one rc 1 LOGGED [('https://maker.example/A#browser', 'OPENED', 'FOUND')] | logged S010 [web] https://maker.example/A#browser OPENED FOUND tool=browser evidence=sources/ev/S010.txt sha=5787a3bb1ff9 / FAIL keyword(s) ['maker'] on the page but --quote missing/short/not verbatim in the text. Not logged. Text in sources/ev/_pending/bfeb313c
+## same page twice rc 0 no row [] | logged S011 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S011.txt sha=13018e32fe23 / logged S012 [web] https://maker.example/MP573#browser OPENED FOUND tool=browser evidence=sources/ev/S012.txt sha=13018e32fe23
+## query differs rc 1 no row [] | FAIL https://maker.example/i.php?topic=2 was not opened: it holds https://maker.example/i.php?topic=1, not https://maker.example/i.php?topic=2: to log that one, put its own URL before the file. Not logged.
+## path tricks file rc 1 no row [] | FAIL page text only 1 chars (<800): the browser did not give the page (login wall / lazy load). Not logged.
+AUDIT 
+FAIL class bench: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 3 row(s), 6 problem(s)  NEXT: gmk.py sources plan --root p

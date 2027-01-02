@@ -1,0 +1,7 @@
+S001	repo	grep:DBX202C|TL074|OPAMP4	OPENED	2026-12-28	sources/ev/S001.txt	ee4c7bcb1d8d41fe9b07415ff8598d2d14718eef3dbfdb0a0dcd0ecad518f84a	FOUND	tool=kit-grep
+S002	build-thread	https://www.gyraf.dk/gy_pd/ssl/ssl.htm	OPENED	2026-12-28	sources/ev/S002.txt	54cdc7a4a0f2c1ef1580134aab5f75e40c91d5a627a1c39246bdc2b0096fe20c	FOUND	tool=kit-fetch img_content=3
+S003	datasheet	https://thatcorp.com/datashts/dn127.pdf	OPENED	2026-12-28	sources/ev/S003.txt	50f4e20c12a72fca32d47adf3338f1e4f59e375604c2993f1f1d55fe115ed6ad	FOUND	tool=kit-fetch img_content=0
+S004	bench	https://igsaudio.com/wp-content/uploads/2024/05/WcAPS9ck.pdf	OPENED	2026-12-28	sources/ev/S004.txt	191ef4d6952831ad6e2be54d0bbcce4b73f6f9ab7a0a641c97a54655bd21370c	FOUND	tool=kit-fetch img_content=0
+S005	patent	https://patents.google.com/patent/US3681618A/en#browser	OPENED	2026-12-28	sources/ev/S005.txt	1fab386faf8d48a57dd94b29510b707177afcd54becf62d9d7db2b9b981fa4e9	NOT_FOUND	tool=browser
+S006	web	https://help.uaudio.com/hc/en-us/articles/30847649785748-SSL-4000-G-Bus-Compressor-Manual#browser	OPENED	2026-12-28	sources/ev/S006.txt	59376b4916fe8cc032df9088f158962c2952ec5f7657bfe6885c3a78933fa09e	FOUND	tool=browser
+S007	designer-forum	https://groupdiy.com/threads/ssl-mod-switch-between-feedforward-and-feedback-compression.1479/#browser	OPENED	2026-12-28	sources/ev/S007.txt	b954c0383c3127cd14e5c59bec2f666d4cf6a04150e65569502282dfc110c218	FOUND	tool=browser

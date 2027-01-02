@@ -1,0 +1,7 @@
+# 2026-12-25T09:25:21Z cwd=/home/claude/lanes/log_A3/scratch HEAD=361d2d4 dirty=1
+$ python3 -I /home/claude/lanes/A3/gearmodkit/kit/tools/extra/s1_check.py bom-diff i3.net i3.csv
+FAIL SW4: in BOM (4x6) but missing in netlist
+FAIL MAIN.SW4a50: in netlist (SWITCH 4x6) but missing in BOM
+FAIL MAIN.SW4a60: in netlist (SWITCH 4x6) but missing in BOM
+FAIL MAIN.SW4b60: in netlist (SWITCH 4x6) but missing in BOM
+rc=1

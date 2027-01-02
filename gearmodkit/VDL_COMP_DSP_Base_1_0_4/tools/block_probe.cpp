@@ -3,7 +3,7 @@
 #ifdef _WIN32
 #define API extern "C" __declspec(dllexport)
 #else
-#define API extern "C"
+#define API extern "C" __attribute__((visibility("default")))
 #endif
 API void* probeCreate(double sr,int block){try{auto e=std::make_unique<vdl_comp::Engine>();e->prepare(sr,block);return e.release();}catch(...){return nullptr;}}
 API int probeLatency(void* h){return static_cast<vdl_comp::Engine*>(h)->latencySamples();}

@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py stage check S0 --root /home/claude/room1176/work/UA1176LN
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: sources/manifest.tsv: ua_manual_2002: file sources/ua1176ln_2002.pdf missing; mnats_revd_volts: file sources/mnats_revD_volts.pdf missing; mnats_revd_bom: file sources/mnats_revD_v22.pdf missing
+current     S0
+=> FAIL
+rc=1

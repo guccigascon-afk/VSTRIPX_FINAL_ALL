@@ -1,0 +1,178 @@
+* Gear Mod Kit — Promoted R&D SPICE Model Library (W15-T2)
+* Base SHA: 3fb7097a26928b2e1bd3455813d37d9eebbc411b
+* Companion library to audio_std.lib (ZERO duplicate .MODEL/.SUBCKT name collisions).
+*
+* Promoted from:
+*   - gearmodkit/rd/w9_tube_models_12bh7a_6aq5a/models_w9_tubes.lib (12BH7A, 6AQ5A, 6AQ5A_TRIODE)
+*   - gearmodkit/rd/w8_1176_w2_device_gap/models_1176_w8.lib (2N3707, 2N3707_LOW)
+*   - gearmodkit/rd/w11_vdlmu524_varimu_ngspice/vdlmu524_varimu.lib (equations of 6BC8 and ECC189; numbers: see section 3)
+*
+* Provenance note: Original rd/ gmk: UNVERIFIED / BOUND tags are preserved verbatim
+* (no digitized full-curve CSV curve-check yet; datasheet operating-point & ngspice verified).
+*
+* ============================================================================
+* 1. W9 Tubes (RCA primary datasheets: 12BH7-A Mar 1 1955; 6AQ5-A Nov 1958)
+* ============================================================================
+
+* --- 12BH7A (Medium-Mu Twin Triode, single unit) ---
+* gmk: UNVERIFIED src=rca_12bh7a_1955 range="Va=250V,Vg=-10.5..-23V: 250/-10.5 Ia=11.68mA(11.5) gm=3079uS(3100) rp=5329(5300) mu=16.41(16.5); 250/-14 Ia=3.84mA(4.0); 250/-23 Ia=0.055mA(0.050); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 12BH7A TRIODE (MU=18.1157 EX=1.4533 KG1=1410.076 KP=95.5231 KVB=5000.0)
+* Pins: 1=Plate(P), 2=Grid(G), 3=Cathode(K)
+.SUBCKT 12BH7A P G K PARAMS: MU=18.1157 EX=1.4533 KG1=1410.076 KP=95.5231 KVB=5000.0
+E1  E1N 0 VALUE={ (V(P,K) > 0) ? ( (V(P,K)/KP) * ( (KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K))) > 30) ? (KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K)))) : log(1 + exp(KP*(1/MU + V(G,K)/SQRT(KVB + V(P,K)*V(P,K))))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(E1N) > 1e-30) ? ( (2.0/KG1) * pow(V(E1N), EX) ) : 0 }
+* RCA 1955 p.1 approx interelectrode capacitances (unit 1; unit 2 Ccp=0.4pF)
+CCG G K 3.2p
+CGP G P 2.6p
+CCP P K 0.5p
+RGP P K 1G
+RGK G K 100MEG
+.ENDS 12BH7A
+
+* --- 6AQ5A (Beam Power Pentode, Class A1 Pentode Mode) ---
+* gmk: UNVERIFIED src=rca_6aq5a_1958 range="250/250/-12.5 Ia=46.05mA(45) Ig2=4.47mA(4.5) gm=4277uS(4100) rp=55.8k(52k); 180/180/-8.5 Ia=27.42mA(29) Ig2=2.90mA(3.0) gm=3466uS(3700) rp=47.6k(58k); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 6AQ5A PENTODE (MU=11.1208 EX=1.6563 KG1=2190.601 KG2=10101.91 KP=25.2390 KVB=35.4970)
+* Pins: 1=Plate(P), 2=Screen(G2), 3=ControlGrid(G1), 4=Cathode(K)
+.SUBCKT 6AQ5A P G2 G1 K PARAMS: MU=11.1208 EX=1.6563 KG1=2190.601 KG2=10101.91 KP=25.2390 KVB=35.4970
+E1  E1N 0 VALUE={ (V(G2,K) > 1e-6) ? ( (V(G2,K)/KP) * ( (KP*(1/MU + V(G1,K)/V(G2,K)) > 30) ? (KP*(1/MU + V(G1,K)/V(G2,K))) : log(1 + exp(KP*(1/MU + V(G1,K)/V(G2,K)))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(G2,K) > 1e-6 && V(E1N) > 1e-30) ? ( (1.0/KG1) * pow(V(E1N), EX) * atan(V(P,K)/KVB) ) : 0 }
+BG2 G2 K I={ (V(G2,K) > 0 && (V(G2,K)/MU + V(G1,K)) > 1e-30) ? ( pow(V(G2,K)/MU + V(G1,K), EX) / KG2 ) : 0 }
+* RCA 1958 p.1 approx interelectrode capacitances
+CIN  G1 K 8.0p
+CGP  G1 P 0.4p
+COUT P  K 8.5p
+RGP  P  K 1G
+RG2  G2 K 1G
+RG1  G1 K 100MEG
+.ENDS 6AQ5A
+
+* --- 6AQ5A_TRIODE (Beam Power Tube, Triode-Connected: G2 tied to P) ---
+* gmk: UNVERIFIED src=rca_6aq5a_1958 range="Triode connection p.3 (Vg2=Vp): 250/-12.5 Ia=49.50mA(49.5) gm=4808uS(4800) rp=1973(1970) mu=9.49(9.5); cutoff 250/-37 Ia=0.50mA(0.50); no grid current"
+* Drop-in audio_std.lib line:
+* .MODEL 6AQ5A_TRIODE TRIODE (MU=10.0453 EX=1.3484 KG1=1257.359 KP=50.1821 KVB=171.735)
+* Pins: 1=Plate+Screen(P), 2=ControlGrid(G1), 3=Cathode(K)
+.SUBCKT 6AQ5A_TRIODE P G1 K PARAMS: MU=10.0453 EX=1.3484 KG1=1257.359 KP=50.1821 KVB=171.735
+E1  E1N 0 VALUE={ (V(P,K) > 0) ? ( (V(P,K)/KP) * ( (KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K))) > 30) ? (KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K)))) : log(1 + exp(KP*(1/MU + V(G1,K)/SQRT(KVB + V(P,K)*V(P,K))))) ) ) : 0 }
+BIP P K I={ (V(P,K) > 0 && V(E1N) > 1e-30) ? ( (2.0/KG1) * pow(V(E1N), EX) ) : 0 }
+CIN  G1 K 8.0p
+CGP  G1 P 0.4p
+COUT P  K 8.5p
+RGP  P  K 1G
+RG1  G1 K 100MEG
+.ENDS 6AQ5A_TRIODE
+
+* ============================================================================
+* 2. W8 1176LN NPN BJTs (Central/TI 2N3707 datasheets; NSC 1982 Process 07)
+* ============================================================================
+
+* --- 2N3707 (NPN, low-level low-noise audio; promoted from Q2N3707) ---
+* Primary limits: Central Semiconductor 2N3707-3711 & TI 2N3707 (1973):
+*   hFE = 100..400 @ VCE=5V, IC=0.1mA; VBE(on) = 0.5..1.0V @ VCE=5V, IC=1mA;
+*   VCE(sat) <= 1.0V @ IC=10mA, IB=0.5mA; VEBO >= 6V; VCEO >= 30V; NF <= 5dB @ 100uA.
+*   https://www.mouser.com/datasheet/2/68/2n3707-3711-15606.pdf
+*   https://www.rf-microwave.com/resources/products_attachments/5a438725020d4.pdf
+* DC/AC curves: National Semiconductor Transistor Databook 1982, Process 07 (p.8-10, 8-11),
+*   hFE typ 360 @ 1mA, VCE=5V; Cob typ 1.7pF @ 5V; CJE/CJC/TF from p.8-11; VAF=62 from hoe=15uS.
+*   https://archive.org/details/bitsavers_nationaldaTransistorsDatabook_33681658/page/8-11
+* Caveat: Reverse/saturation terms (NR, ISC, NC, BR, IKR, VAR) are UNVERIFIED typical BC546B-class
+*   defaults; no vendor Gummel-Poon measured sample is published for 2N3707.
+* gmk: UNVERIFIED src=ds_nsc_p07+ds_ti_2n3707+ds_central_2n3707
+.MODEL 2N3707 NPN(
++ IS=2.596e-13 NF=1.0 ISE=1.395e-13 NE=1.441 BF=435.1 IKF=0.03319 VAF=62
++ NR=1.004 ISC=6.27e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9
++ RB=1.0 IRB=1.0e-6 RBM=1.0 RE=0.712 RC=0.85 XTB=0 EG=1.11 XTI=3
++ CJE=4.4e-12 VJE=0.75 MJE=0.35 TF=8.8e-10 XTF=0 VTF=2.643 ITF=0.7495 PTF=0
++ CJC=4.0e-12 VJC=0.75 MJC=0.33 XCJC=1 TR=1.0e-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.5
++ VBBE=6 NBBE=1 IBBE=1e-6)
+
+* --- 2N3707_LOW (Q5 low-hFE bin per UREI R-10743 note 1; promoted from Q2N3707_LOW) ---
+* "Q5 & 6 matched to low & high hFE; Q7, 8, 9, 10 hFE 250 or above."
+* BF=200 sits inside Central/TI 100..400 @ 0.1mA and strictly below the 250 ceiling.
+* gmk: BOUND src=ds_ti_2n3707+ds_central_2n3707+urei_r10743
+.MODEL 2N3707_LOW NPN(
++ IS=2.596e-13 NF=1.0 ISE=1.395e-13 NE=1.441 BF=200.0 IKF=0.03319 VAF=62
++ NR=1.004 ISC=6.27e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9
++ RB=1.0 IRB=1.0e-6 RBM=1.0 RE=0.712 RC=0.85 XTB=0 EG=1.11 XTI=3
++ CJE=4.4e-12 VJE=0.75 MJE=0.35 TF=8.8e-10 XTF=0 VTF=2.643 ITF=0.7495 PTF=0
++ CJC=4.0e-12 VJC=0.75 MJC=0.33 XCJC=1 TR=1.0e-32 CJS=0 VJS=0.75 MJS=0.333 FC=0.5
++ VBBE=6 NBBE=1 IBBE=1e-6)
+
+* ============================================================================
+* 3. Vari-Mu Dual Triodes (6BC8 and ECC189, 2-Koren)
+* ============================================================================
+
+* --- 6BC8 (medium-mu twin triode, semi-remote cutoff, one unit): two Koren sections in parallel ---
+* Fitted together on three graphs of the Sylvania sheet of Sep 1955: Ia(Va) C55002, Ia(Vg) C55008, gm(Vg) C55007 (models/curves/6BC8_*.csv).
+* 150 V, 220 ohm at the cathode: 9.8 mA, 6.1 mS, mu 34 (sheet 10, 6.2, 35). MU2 sits at the limit of the fit.
+* Below 35 V the sheet has only the Vg = 0 line: that part is extrapolated. Grid current GG XI CG is that of a 12AX7 (DAFx-11), no source for this tube.
+* Until 31 Dec 2026 this card had the made-up numbers of tests/test_fit_sections.py: median error 305 % against the sheet.
+* The same as two plain cards in parallel (P, G, K shared), for the DK model:
+* .MODEL 6BC8_A TRIODE (MU=46.143 EX=1.36719 KG1=413.659 KP=150.499 KVB=531.586)
+* .MODEL 6BC8_B TRIODE (MU=90.0 EX=1.60455 KG1=3912.82 KP=37.3175 KVB=7548.65)
+* gmk: UNVERIFIED src=ds_sylvania_6bc8 range="Va=10..275V,Vg=0..-11V,Ia=0.2..30mA: median error 4 %, largest 34 % (0.36 mA)"
+.SUBCKT 6BC8 P G K
++ PARAMS: MU1=46.143 EX1=1.36719 KG1_1=413.659 KP1=150.499 KVB1=531.586
++         MU2=90.0 EX2=1.60455 KG1_2=3912.82 KP2=37.3175 KVB2=7548.65
++         GG=6.177e-4 XI=1.314 CG=9.901
++         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
+
+Bip P K I = {
++ (v(P,K) <= 0.0) ? 0.0 :
++   SCALE * (
++     ( (v(P,K)*v(P,K)) / (v(P,K)*v(P,K) + DELTA_P*DELTA_P) ) * (
++       (2.0/KG1_1) * (
++         ( (KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K)))) < -37.0 )
++         ? exp(EX1 * (log(max(v(P,K),1e-30)/KP1) + min(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), -37.0)))
++         : exp(EX1 * (log(max(v(P,K),1e-30)/KP1) + log(
++             ( (KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K)))) > 37.0 )
++             ? (max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), 37.0) + log(1.0 + exp(-max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), 37.0))))
++             : log(1.0 + exp(min(max(KP1*(1.0/MU1 + v(G,K)/sqrt(KVB1 + v(P,K)*v(P,K))), -37.0), 37.0)))
++           )))
++       )
++       +
++       (2.0/KG1_2) * (
++         ( (KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K)))) < -37.0 )
++         ? exp(EX2 * (log(max(v(P,K),1e-30)/KP2) + min(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), -37.0)))
++         : exp(EX2 * (log(max(v(P,K),1e-30)/KP2) + log(
++             ( (KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K)))) > 37.0 )
++             ? (max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), 37.0) + log(1.0 + exp(-max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), 37.0))))
++             : log(1.0 + exp(min(max(KP2*(1.0/MU2 + v(G,K)/sqrt(KVB2 + v(P,K)*v(P,K))), -37.0), 37.0)))
++           )))
++       )
++     )
++   )
++   + GMIN * v(P,K)
++ }
+
+Big G K I = {
++ (GG <= 0.0 || CG <= 0.0) ? (GMIN * v(G,K)) :
++   ( (CG * v(G,K) < -37.0)
++     ? (GG * exp(XI * (min(CG * v(G,K), -37.0) - log(CG))))
++     : (GG * pow(
++         ( (CG * v(G,K) > 37.0)
++           ? (max(CG * v(G,K), 37.0) + log(1.0 + exp(-max(CG * v(G,K), 37.0))))
++           : log(1.0 + exp(min(max(CG * v(G,K), -37.0), 37.0)))
++         ) / CG, XI))
++   ) + GMIN * v(G,K)
++ }
+.ENDS 6BC8
+
+* --- ECC189 / 6ES8 (frame-grid vari-mu twin triode, one unit; the tube of the MU524): equations of 6BC8, its own numbers ---
+* Not a 6BC8: 12.5 mA/V at 90 V. Philips ECC189, Jan 1969: "For further data and curves of this type please refer to type PCC189".
+* Fitted together on Ia(Va) 7R06468 and on Ia(Vg), S(Vg) at 90 V 7R06466 of the PCC189 sheet, 1960 (models/curves/ECC189_*.csv).
+* 90 V, -1.4 V: 14.2 mA, 12.2 mA/V, 2.8 k (sheet 15, 12.5, 2.5). EX1 sits at the limit of the fit. Grid current: as at 6BC8, no source for this tube.
+* .MODEL ECC189_A TRIODE (MU=79.756 EX=1.0 KG1=71.07 KP=124.79 KVB=241.775)
+* .MODEL ECC189_B TRIODE (MU=12.0107 EX=1.40896 KG1=7737.81 KP=48.546 KVB=991.943)
+* gmk: UNVERIFIED src=ds_philips_pcc189 range="Va=2..130V,Vg=0..-12V,Ia=0.06..23mA: median error 4 % (7 % at Va=13..47V), largest 89 % (0.09 mA)"
+.SUBCKT ECC189 P G K
++ PARAMS: MU1=79.756 EX1=1.0 KG1_1=71.07 KP1=124.79 KVB1=241.775
++         MU2=12.0107 EX2=1.40896 KG1_2=7737.81 KP2=48.546 KVB2=991.943
++         GG=6.177e-4 XI=1.314 CG=9.901
++         GMIN=1e-12 DELTA_P=1e-2 SCALE=1.0
+X1 P G K 6BC8
++ MU1={MU1} EX1={EX1} KG1_1={KG1_1} KP1={KP1} KVB1={KVB1}
++ MU2={MU2} EX2={EX2} KG1_2={KG1_2} KP2={KP2} KVB2={KVB2}
++ GG={GG} XI={XI} CG={CG} GMIN={GMIN} DELTA_P={DELTA_P} SCALE={SCALE}
+.ENDS ECC189

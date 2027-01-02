@@ -1,0 +1,35 @@
+# 2026-12-25T09:52:09Z cwd=/home/claude/lanes/A3 HEAD=d6c18ff dirty=0
+$ python3 -I gearmodkit/kit/tests/test_pdf_curve.py gearmodkit/kit/tools/gmk.py
+  ok   4 without pdfplumber: one FAIL line with the pip command, rc 3
+  ok   1 list: every curve with its points, width and box; dashed pieces joined to one line
+  ok   1 list: grid positions and axis numbers
+  ok   1 list --box keeps the line numbers
+  ok   1 list --line prints the points of one line
+  ok   2 curve within 0.3 % of its formula (worst 0.01%)
+  ok   2 the points cover the line from end to end
+  ok   2 header names source, page, method, tool
+  ok   3 the third anchor of each axis prints its error
+  ok   3 control: log axis called linear -> FAIL, no CSV
+  ok   2 Bezier sampled on the curve, not at its control points (worst 0.065 pt; a straight line between its ends is 46 pt off)
+  ok   2 middle of a min and a max line, part of a path, --y-in (worst 0.01%)
+  ok   2 a line that turns back in y has no middle: FAIL says to cut it
+  ok   2 negative axis + --append: one zener CSV that fit_curve.py reads
+  ok   3 no third anchor -> says so
+  ok   2 --cols: a constant column for a tube or transistor line
+  ok   4 scanned page: one FAIL line
+  ok   4 line that does not exist: one FAIL line
+  ok   4 page that does not exist: one FAIL line
+  ok   4 not a PDF: one FAIL line
+  ok   4 no such file: one FAIL line
+  ok   4 bad anchor: one FAIL line
+  ok   4 log axis through zero: one FAIL line
+  ok   5 list: three filled curves, one line each; no box, arrow head or letter among them
+  ok   5 list: thin filled bars are the grid, also one drawn in pieces
+  ok   5 quads with join triangles within 0.3 % of its formula (worst 0.04%), end to end
+  ok   5 a line that crosses it within 0.3 % of its formula (worst 0.01%), end to end
+  ok   5 one closed outline within 0.3 % of its formula (worst 0.02%), end to end
+  ok   5 pieces with square caps: one line within 0.3 % (worst 0.04%), end to end
+  ok   5 a curve that starts at the end of a grid line of its own colour and width stays one line of its own
+  ok   5 control: only a background, arrow heads and letters -> FAIL says what was seen
+PASS test_pdf_curve
+rc=0

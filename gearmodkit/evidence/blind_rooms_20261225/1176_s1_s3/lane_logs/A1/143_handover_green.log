@@ -1,0 +1,19 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py handover
+HEAD 29d3f7c dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+handover: 1176, second person: 13 PDFs of the maker were gone, the manifest had no URL, each was searched again by hand; `sources add` put another file under an old id without a word
+  PASS  add --url: kept in the row, still 7 columns
+  PASS  added again without --url: URL and note stay
+  PASS  NEG --url that is no URL: refused
+  PASS  check names every missing file, its URL (an old free-text note counts) and the command
+  PASS  refetch: the same bytes are put back, the manifest untouched
+  PASS  NEG the URL gives another version: FAIL with both sha, nothing put in place
+  PASS  what came is kept aside, with the command that adds it under a new id
+  PASS  NEG 404: FAIL, the connector call and the command to go on
+  PASS  NEG no URL and no file given: FAIL
+  PASS  a file found elsewhere: the sha decides
+  PASS  without an id: every missing file, rc 1 while one is left
+  PASS  NEG a good file after a failed one does not turn rc to 0
+  PASS  NEG another file already stands there: not overwritten
+  PASS  NEG a manifest that points outside the project writes nothing there
+=> PASS (0 failed)
+rc=0

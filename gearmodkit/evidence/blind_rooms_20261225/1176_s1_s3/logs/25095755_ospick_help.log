@@ -1,0 +1,7 @@
+$ python3 -B -I /home/claude/room1176/kit/gear-mod-kit/kit/tools/gmk.py os-pick --help
+usage: gmk.py os-pick ...
+  gmk.py os-pick <net> --models lib --map m --in A[,B] --out C[,D] [--set S | --config "A=SET;B=SET"] [--dbfs -18,0 | --levels dBu,..] [--vfs-in V --vfs-out V] [--os-list 2,4,8]
+                                     lightest oversampling + the parts nobody hears as nonlinear -> the `--os N [--linearize ..]` for dk bridge.
+                                     --config (as in dk bridge): one verdict per switch position, the last line holds in all of them. More than 20 dB of gain
+                                     without --vfs-in/--vfs-out: prints the pair to use. Every OS over: prints the highest input level each one passes.
+rc=0

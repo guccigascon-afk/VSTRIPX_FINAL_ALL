@@ -1,0 +1,55 @@
+$ /home/claude/lanes/log_A1/real.sh
+HEAD 8ec8729 dirty:  M gearmodkit/kit/tests/test_sources_connector.py  M gearmodkit/kit/tools/gmk/sources.py 
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach web /home/claude/lanes/log_A1/fx/firecrawl_page.json /home/claude/lanes/log_A1/fx/brightdata.txt /home/claude/lanes/log_A1/fx/parallel.txt --quote Will Shanks invented nothing of this line --quote underwent a number of revisions --root P
+logged S001 [web] https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser OPENED FOUND tool=browser evidence=sources/ev/S001.txt sha=2e393b02bbd7
+logged S002 [web] https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser OPENED FOUND tool=browser evidence=sources/ev/S002.txt sha=5c28f594f002
+logged S003 [web] https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser OPENED FOUND tool=browser evidence=sources/ev/S003.txt sha=187e8975eb4e
+rc=0
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach datasheet /home/claude/lanes/log_A1/fx/firecrawl_file.txt --root P
+FAIL file not found: /home/claude/lanes/log_A1/fx/mcp-Firecrawl-blob-1798189898916-lih4hn-f242eb83.pdf
+rc=1
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources attach datasheet https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf /home/claude/lanes/log_A1/fx/firecrawl_file.pdf --root P
+added dummy (file, sha=3df79d34) -> P/sources/manifest.tsv
+NOT logged as opened: sources/docs/dummy.pdf has 16 chars of text (a drawing or a scan). Look at it, then `gmk.py sources add dummy sources/docs/dummy.pdf --page <N> --drawing --root P` if it shows the wiring
+rc=2
+S003	web	https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser	OPENED	2026-12-25	sources/ev/S003.txt	00ef672b6e9d0a2f185b2054c48f9923c26a12e97377237694bd35fa8aa9b4fe	FOUND	tool=browser
+dummy	file	sources/docs/dummy.pdf	2026-12-25	3df79d34abbca99308e79cb94461c1893582604d68329a41fd4bec1885e6adb4	-	https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf
+==> P/sources/ev/S001.txt <==
+# source: https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser
+# class: web  fetched: 2026-12-25  plan: -
+# capture: tool=browser text_bytes=17171 shots=0 from=firecrawl_page.json file_sha=30d2ec9a2496 body_sha=f0dc68d389ea8e740874b22ae31f17b94718bbd0cd22cea8c94656097b88dfbe
+# quote: underwent a number of revisions
+# ---
+# 1176 Peak Limiter
+
+1176 Peak Limiter
+
+==> P/sources/ev/S002.txt <==
+# source: https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser
+# class: web  fetched: 2026-12-25  plan: -
+# capture: tool=browser text_bytes=39909 shots=0 from=brightdata.txt file_sha=898462376f7d body_sha=773d0cf9653f14c92e46c82a028fec7b78645ed858fe6054ef23f845fda233b1
+# quote: underwent a number of revisions
+# ---
+[Jump to content](#bodyContent) 
+
+Main menu 
+
+==> P/sources/ev/S003.txt <==
+# source: https://en.wikipedia.org/wiki/1176_Peak_Limiter#browser
+# class: web  fetched: 2026-12-25  plan: -
+# capture: tool=browser text_bytes=14711 shots=0 from=parallel.txt file_sha=8e6817309d05 body_sha=fa3232254892689d367213eef3683fe8b0e2a87e56cf2a69783d85542642c12f
+# quote: underwent a number of revisions
+# ---
+This article **provides insufficient context for those unfamiliar with the subject** . Please help [improve the article](https://en.wikipedia.org/w/index.php?title=1176_Peak_Limiter&action=edit) by [p
+
+|1176 Peak Limiter 1176 Limiting Amplifier | |
+$ python3 -I /home/claude/lanes/A1/gearmodkit/kit/tools/gmk.py sources audit --root P
+FAIL class repo: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class designer-forum: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class build-thread: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class bench: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class patent: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+FAIL class datasheet: no row in search_log.tsv (open a page, or let `sources fetch` be refused by 2 different ones)
+sources audit FAIL: 1 row(s), 6 problem(s)  NEXT: gmk.py sources plan --root P
+rc=1
+rc=0

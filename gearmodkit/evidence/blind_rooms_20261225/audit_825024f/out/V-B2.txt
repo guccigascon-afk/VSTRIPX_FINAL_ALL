@@ -1,0 +1,76 @@
+ok   #1 clean first run: first rc=0 rerun rc=0 gate rc=0 want=pass | 
+ok   #2 delta 1.04: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix it and build again
+DIFF #3 timeout: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph did not finish in 1 s): superseded/ is for older builds; fix it and build again
+   |# hph validate MP566.vst3 (rc -9)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph did not finish in 1 s
+   |FAIL hph ended with rc -9
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+DIFF #4 uncounted: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+DIFF #5 uncounted + RT FAIL: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph [FAIL]: Real-Time Safety): superseded/ is for older builds; fix it and build again
+DIFF #6 older than source: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL MP566.vst3 is older than source/DspCore.h (file times): build it again): superseded/ is for older builds; fix it and build again
+   |# hph validate MP566.vst3 (rc 0)
+   |# hph compares the left channel only (block size, reset)
+   |# heap calls inside process(): same thread 0, other threads 0 (1 calls watched)
+   |FAIL MP566.vst3 is older than source/DspCore.h (file times): build it again
+   |=> FAIL (1)
+DIFF #7 older than source, plugin name with a SPACE: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL TGL 1176.vst3 is older than source/DspCore.h (file times): build it again): superseded/ is for older builds; fix it and build again
+   |# hph validate TGL 1176.vst3 (rc 0)
+   |# hph compares the left channel only (block size, reset)
+   |# heap calls inside process(): same thread 0, other threads 0 (1 calls watched)
+   |FAIL TGL 1176.vst3 is older than source/DspCore.h (file times): build it again
+   |=> FAIL (1)
+DIFF #8 timeout, name with a space: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph did not finish in 1 s): superseded/ is for older builds; fix it and build again
+DIFF #9 hph not a program: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph did not start: [Errno 8] Exec format error: '/home/claude/scratchV/tmpxcsuf1fb/np'): superseded/ is for older builds; fix it and build 
+DIFF #10 hph cannot load GLIBC (rc 1, no output): first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc 1: hph: /lib/x86_64-linux-gnu/libc.so.6: version GLIBC_2.39 not found): superseded/ is for older builds; fix it and build
+   |# hph validate MP566.vst3 (rc 1)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc 1: hph: /lib/x86_64-linux-gnu/libc.so.6: version GLIBC_2.39 not found
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (2)
+DIFF #11 hph shared library missing (rc 127, no output): first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc 127: hph: error while loading shared libraries: libasound.so.2: cannot open shared object file): superseded/ is for older
+   |# hph validate MP566.vst3 (rc 127)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc 127: hph: error while loading shared libraries: libasound.so.2: cannot open shared object file
+   |FAIL hph ended with rc 127
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+DIFF #12 killed from outside SIGKILL (OOM) no output: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc -9:): superseded/ is for older builds; fix it and build again
+   |# hph validate MP566.vst3 (rc -9)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc -9: 
+   |FAIL hph ended with rc -9
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (3)
+DIFF #13 killed from outside SIGTERM mid report: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc -15:): superseded/ is for older builds; fix it and build again
+   |# hph validate MP566.vst3 (rc -15)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL hph ended with rc -15: 
+   |FAIL hph ended with rc -15
+   |FAIL holds 1 whole hph report(s), expected 1
+   |=> FAIL (3)
+ok   #14 crash mid report SIGSEGV: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc -11:): superseded/ is for older builds; fix it and build again
+DIFF #15 cut output rc 0: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+DIFF #16 cut mid number: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+DIFF #17 cut mid number b: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+DIFF #18 empty output rc 0: first rc=1 rerun rc=0 gate rc=1 want=pass | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph ended with rc 0: bye): superseded/ is for older builds; fix it and build again
+ok   #19 BADBLK cut: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+ok   #20 BADBLK uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL block-size difference 1.04e0 (limit 0.0001; the [PASS] of hph does not judge it)): superseded/ is for older builds; fix it and build again
+ok   #21 RT thread violation uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL 3 thread violation(s)): superseded/ is for older builds; fix it and build again
+ok   #22 RT FAIL + Ports FAIL uncounted: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph [FAIL]: Ports, Real-Time Safety): superseded/ is for older builds; fix it and build again
+ok   #23 heap in process: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL 2 heap call(s) on the audio thread inside process()): superseded/ is for older builds; fix it and build again
+ok   #24 Bypass FAIL: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL hph [FAIL]: Bypass & Smoothing): superseded/ is for older builds; fix it and build again
+ok   #25 NaN 3: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL NaNs: 3, Infs: 0, Subnormals: 0): superseded/ is for older builds; fix it and build again
+DIFF #26 bad then clean run appended: first rc=1 rerun rc=0 gate rc=0 want=BLOCK | 
+ok   #27 clean then clean appended: first rc=0 rerun rc=0 gate rc=0 want=pass | 
+ok   #28 hph cannot load the plugin, said on stdout: first rc=1 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL (1)): superseded/ is for older builds; fix it and build again
+   |# hph validate MP566.vst3 (rc 1)
+   |# hph compares the left channel only (block size, reset)
+   |FAIL holds 0 whole hph report(s), expected 1
+   |=> FAIL (1)
+DIFF #29 pluginval FAILED after: first rc=0 rerun rc=0 gate rc=0 want=BLOCK | 
+ok   #30 wrapper FAIL line after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (FAIL the plugin is not the engine: gain +0.5 dB): superseded/ is for older builds; fix it and build again
+ok   #31 wrapper FAIL "missing" after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL): superseded/ is for older builds; fix it and build again
+ok   #32 wrapper bare => FAIL after: first rc=0 rerun rc=0 gate rc=1 want=BLOCK | superseded  FAIL evidence/superseded/hph_first.txt was made on the plugin that ships (=> FAIL): superseded/ is for older builds; fix it and build again
+DIFF #33 pluginval timeout/crash text after: first rc=0 rerun rc=0 gate rc=0 want=BLOCK | 

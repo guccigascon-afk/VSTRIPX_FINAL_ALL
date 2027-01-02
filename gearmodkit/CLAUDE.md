@@ -1,8 +1,8 @@
-# Đọc trước mọi việc
+# Đọc trước mọi việc, theo thứ tự
+0. `docs/NEXT_AGENT_PROMPT.md`: **SỔ VIỆC & KẾ HOẠCH DUY NHẤT** (đích, luật, trạng thái, hàng đợi). Sau compact đọc lại file này trước.
+1. `kit/AGENTS.md`: luật làm gear (gồm thang nguồn 7 bậc 17/12, không bao giờ đòi máy thật).
+2. `docs/AGENT_ERRORS.md`: đối chiếu trước khi nói "không có nguồn", "xong", "đã đối chiếu". Lỗi mới: thêm dòng + cơ chế chặn.
+3. `docs/USER_PROMPTS.md`: lời gốc của Thang. Yêu cầu mới: thêm ngay.
+4. Sửa tool trong `kit/`, phát hành, hoặc định thử một hướng tối ưu: `docs/HANDOFF.md` (luật nền, hướng đã loại bằng số, bẫy, cách phát hành).
 
-1. `STATE.md`: mục tiêu, preference người dùng, luật, việc tiếp theo (làm lần lượt các việc mở tới hết, dừng ở việc của user).
-2. `kit/AGENTS.md`: luật kit, ANTI_SYCOPHANCY (bị hỏi "chắc chưa": đã chạy / chưa chạy / sai đã phát hiện, có lệnh + số).
-3. `docs/AUDIT_BRIEF.md`: trạng thái thật, đề bài kiểm toán.
-4. `docs/AGENT_ERRORS.md`: lỗi agent đã gặp. Trước khi nói 'không có nguồn' / 'xong' / 'đã đối chiếu': đối chiếu bảng này. Mỗi lỗi mới → thêm dòng + cơ chế chặn.
-5. `docs/USER_PROMPTS.md`: yêu cầu gốc của user. Yêu cầu mới → thêm ngay.
-6. Sửa tool: đổi `kit/VERSION`, `.claude-plugin/plugin.json` (version + description), dòng 1 của `kit/AGENTS.md`, `README.md`, `docs/HANDOFF.md`, `SKILL.md` → `gmk.py selftest` → `gmk.py version --write`. Bản cũ của SOUL.md và AGENTS.md: `docs/archive/`.
+`STATE.md` và `docs/archive/` đã xóa 24/12; sổ lỗi và lời gốc còn nhắc tới chúng, tra bằng `git show 2507e25:gearmodkit/STATE.md`. Chỉ là lịch sử, không làm căn cứ.

@@ -1,0 +1,3 @@
+../gmk sources grep HD1|K30A06C|CUI30A04E|tape head --root .
+logged S005 [repo] grep:HD1|K30A06C|CUI30A04E|tape head FOUND evidence=sources/ev/S005.txt sha=8cf7251a1f68
+rc=0

@@ -1,0 +1,9 @@
+$ /home/claude/lanes/log_A2/probe.sh MOD102 w=mod102_troubleshooting_supplement.pdf
+# 2026-12-25T09:49:18Z HEAD 613329b dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+--- anchor specs 
+# not read: w (names MOD102, no number found)
+# 0 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

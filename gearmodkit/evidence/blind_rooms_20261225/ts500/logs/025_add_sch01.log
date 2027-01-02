@@ -1,0 +1,3 @@
+../gmk sources add ss_ts500_sch01 sources/docs/ts500-schematic-01.pdf --page 1-4 --drawing --note TS500 oldest schematic (DOCS-9) --root /home/user/pl_ts500/work/TS500
+added ss_ts500_sch01 (drawing, sha=3a5e96ac) -> /home/user/pl_ts500/work/TS500/sources/manifest.tsv
+rc=0

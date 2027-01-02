@@ -1,0 +1,15 @@
+$ python3 -I gearmodkit/kit/tests/test_doctor_env.py gearmodkit/kit/tools/gmk.py
+HEAD 41e5831 dirty: 
+PASS JUCE_TAG = JUCE_VERSION of ci.yml
+PASS no JUCE: the clone command carries the tag
+PASS no Highway headers: names highway fetch
+PASS Windows: tag and highway fetch, no apt line
+PASS no header at all: ONE apt line with every package
+PASS no netgen-lvs: its apt line (S1 compares two readings of the drawing)
+PASS no Xvfb: its apt line
+PASS two headers missing: only their two packages; Xvfb present: not named
+PASS default header folder
+PASS control: nothing of these missing -> none of these lines
+PASS S0 step 1: doctor before init
+PASS S3 names highway fetch for TRIODE/PENTODE
+rc=0

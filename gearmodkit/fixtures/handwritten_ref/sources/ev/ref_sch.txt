@@ -1,0 +1,11 @@
+# Synthetic reference schematic (zero external IP): the drawing netlist/REF.net was written from
+# sheet 1 (p.1), board MAIN
+
+ J1-1 IN --[R1 10k]--+--[R5 10k]--+ N2
+                     N1           |
+                               P1 10kB HI
+                               P1 W ------+---------+------ J1-2 OUT
+                               P1 LO      |A        |
+                                  |    D1 1N4148  RL 10k
+                                  |       |K        |
+ J1-3 0V -------------------------+-------+---------+

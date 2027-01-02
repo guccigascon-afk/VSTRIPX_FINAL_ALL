@@ -1,0 +1,4 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py sources fetch datasheet https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf --root MP573
+logged S003 [datasheet] https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf BLOCKED - tool=kit-fetch evidence=sources/ev/S003.txt sha=801c11beb5bb
+BLOCKED https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf: this machine cannot reach www.barryrudolph.com (its own network policy, not the site): read the page with your web connector, save its text, then `gmk.py sources attach datasheet https://www.barryrudolph.com/recall/manuals/carnhill_design_guide.pdf --text FILE [--shot PNG] --quote "verbatim line" --root MP573`
+rc=2

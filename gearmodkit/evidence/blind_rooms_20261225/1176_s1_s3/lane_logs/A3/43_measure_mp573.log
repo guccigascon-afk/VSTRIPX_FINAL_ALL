@@ -1,0 +1,225 @@
+# 2026-12-25T09:53:29Z cwd=/home/claude/lanes HEAD=d6c18ff dirty=0
+$ bash log_A3/measure.sh mp573 MP573_R1 mp573-schematic-04.pdf 1-4
+f54ed2742ce009af8bf764adfbb39a480466394a4cbcdbc4370c88845b8a3da5  /home/claude/lanes/docs_A3/mp573-schematic-04.pdf
+NOTE page 1: 21 crossing(s) without a dot, not joined
+NOTE page 2: 3 crossing(s) without a dot, not joined
+NOTE page 3: 16 crossing(s) without a dot, not joined
+NOTE page 4: 10 crossing(s) without a dot, not joined
+NOTE ground signs kept apart: 0V GND_BAR GND_BARS
+EYE P1a: which end is HI?
+EYE P1b: which end is HI?
+EYE P2: which end is HI?
+EYE R symbol at 1:439.6,122.6 has no ref beside it
+EYE R symbol at 1:468.4,115.4 has no ref beside it
+EYE R symbol at 2:389.3,289.9 has no ref beside it
+EYE D symbol at 4:663.0,164.0 has no ref beside it
+EYE T1: page 1, unknown shape
+EYE SW1: page 1, unknown shape
+EYE RLY3a: page 1, unknown shape
+EYE RLY2a: page 1, unknown shape
+EYE RLY1b: page 1, unknown shape
+EYE R12: page 1, unknown shape
+EYE R14: page 1, unknown shape
+EYE RLY1a: page 1, unknown shape
+EYE RLY2b: page 1, unknown shape
+EYE RLY3b: page 1, unknown shape
+EYE RLY2c: page 1, unknown shape
+EYE RLY3c: page 1, unknown shape
+EYE SW4a: page 1, unknown shape
+EYE SW4b: page 1, unknown shape
+EYE SW4c: page 1, unknown shape
+EYE SW4d: page 1, unknown shape
+EYE SW3a: page 2, unknown shape
+EYE T2: page 2, unknown shape
+EYE SW3b: page 2, unknown shape
+EYE RLY1c: page 2, unknown shape
+EYE Q8: page 4, unknown shape
+FAIL read2 | 88 parts (0 by eye), 66 nets -> /home/claude/lanes/log_A3/out_mp573.net | 28 EYE point(s), draft rows in /home/claude/lanes/log_A3/out_mp573.net.eye
+read2 rc=1
+--- draft rows
+Q8 ? 2SK170 ?=4:494.5,368.5 ?=4:498.8,357.0 ?=4:498.8,368.5
+RLY1c SWITCH SubminrelayDPDT24V ?=2:598.1,390.7 ?=2:621.1,339.5 ?=2:621.1,355.7
+SW3b SWITCH DPDT ?=2:590.9,117.1 ?=2:590.9,153.1 ?=2:612.2,160.3 ?=2:590.9,167.5
+T2 XFMR VTB1847 ?=2:432.5,121.7 ?=2:432.5,105.5 ?=2:432.5,134.3 ?=2:418.1,121.7 ?=2:418.1,105.5 ?=2:418.1,134.3 ?=2:385.0,102.7 ?=2:379.2,102.7 ?=2:385.0,124.3 ?=2:379.2,124.3 ?=2:385.0,131.5 ?=2:471.4,102.7 ?=2:465.6,102.7 ?=2:471.4,124.3 ?=2:465.6,124.3 ?=2:465.6,131.5
+SW3a SWITCH DPDT ?=2:590.9,102.7 ?=2:612.2,109.9
+SW4d SWITCH 4x6pos ?=1:628.2,223.4 ?=1:635.4,223.4 ?=1:641.2,223.4 ?=1:625.3,223.4 ?=1:641.2,230.6 ?=1:641.2,237.8 ?=1:648.4,237.8 ?=1:641.2,245.0 ?=1:648.4,245.0 ?=1:641.2,252.2 ?=1:648.4,252.2 ?=1:641.2,259.4 ?=1:648.4,259.4
+SW4c SWITCH 4x6pos ?=1:753.5,194.6 ?=1:718.9,173.0 ?=1:726.1,173.0 ?=1:713.2,173.0 ?=1:729.0,173.0 ?=1:713.2,180.2 ?=1:713.2,187.4 ?=1:713.2,194.6 ?=1:713.2,201.8 ?=1:713.2,209.0
+SW4b SWITCH 4x6pos ?=1:526.0,108.2 ?=1:526.0,115.4 ?=1:526.0,122.6 ?=1:518.8,129.8 ?=1:526.0,129.8 ?=1:518.8,137.0 ?=1:526.0,137.0
+SW4a SWITCH 4x6pos ?=1:390.6,101.0 ?=1:397.8,101.0 ?=1:403.6,101.0 ?=1:387.7,101.0 ?=1:403.6,108.2 ?=1:403.6,115.4 ?=1:403.6,122.6 ?=1:403.6,129.8 ?=1:403.6,137.0 ?=1:432.4,122.6
+RLY3c SWITCH SubminrelayDPDT24V ?=1:294.1,366.6 ?=1:294.1,382.8
+RLY2c SWITCH SubminrelayDPDT24V ?=1:223.6,377.5 ?=1:236.5,366.6 ?=1:236.5,382.8
+RLY3b SWITCH SubminrelayDPDT24V ?=1:346.0,120.0 ?=1:331.6,120.0 ?=1:331.6,103.8 ?=1:338.8,122.6 ?=1:306.1,122.6 ?=1:306.1,108.2 ?=1:296.0,115.4
+RLY2b SWITCH SubminrelayDPDT24V ?=1:248.0,93.8 ?=1:248.5,115.4 ?=1:248.5,101.0 ?=1:238.4,108.2
+RLY1a SWITCH SubminrelayDPDT24V ?=1:169.3,115.4 ?=1:169.3,101.0 ?=1:159.2,108.2
+R14 ? 1K5 ?=1:461.2,115.4 ?=1:475.6,115.4
+R12 ? 3K9 ?=1:446.8,122.6
+RLY1b SWITCH SubminrelayDPDT24V ?=1:169.3,93.8 ?=1:169.3,79.4 ?=1:159.2,86.6
+RLY2a SWITCH SubminrelayDPDT24V ?=1:248.0,79.4 ?=1:238.0,86.6
+RLY3a SWITCH SubminrelayDPDT24V ?=1:306.1,86.6 ?=1:306.1,72.2 ?=1:296.0,79.4
+SW1 SWITCH SPDT ?=1:187.6,223.4 ?=1:166.3,230.6 ?=1:187.6,237.8
+T1 XFMR VTB9045 ?=1:346.0,91.2 ?=1:346.0,75.0 ?=1:346.0,103.8 ?=1:331.6,91.2 ?=1:331.6,75.0
+P1a POT 1KA+4K7A ?=2:72.5,109.9 W=2:79.7,117.1 ?=2:72.5,124.3  # HI, LO
+P1b POT 1KA+4K7A ?=2:72.5,217.9 W=2:79.7,225.1 ?=2:72.5,232.3  # HI, LO
+P2 POT 5K ?=3:454.1,429.1 W=3:446.9,436.3 ?=3:454.1,443.5  # HI, LO
+# loose wire end 1:785.2,144.2
+# loose wire end 1:770.8,191.8
+# loose wire end 1:785.2,191.8
+# loose wire end 1:770.8,211.9
+# loose wire end 1:785.2,211.9
+# loose wire end 1:202.0,453.8
+# loose wire end 1:223.3,461.0
+# loose wire end 1:202.0,468.2
+# loose wire end 1:194.8,525.8
+# loose wire end 1:202.0,525.8
+# loose wire end 1:223.3,533.0
+# loose wire end 1:230.8,533.0
+# loose wire end 1:194.8,540.2
+# loose wire end 1:202.0,540.2
+# loose wire end 1:106.6,198.2
+# loose wire end 1:110.2,198.2
+# loose wire end 2:432.5,150.5
+# loose wire end 2:418.1,150.5
+# loose wire end 2:379.2,131.5
+# loose wire end 2:385.0,153.1
+# loose wire end 2:379.2,153.1
+# loose wire end 2:471.4,131.5
+# loose wire end 2:471.4,153.1
+# loose wire end 2:465.6,153.1
+# loose wire end 2:753.6,376.3
+# loose wire end 2:753.6,405.1
+# loose wire end 2:753.6,347.5
+# loose wire end 2:753.6,433.9
+# loose wire end 2:753.6,462.7
+# loose wire end 2:753.6,491.5
+# loose wire end 2:638.4,433.9
+# loose wire end 2:638.4,419.5
+# loose wire end 2:301.1,487.9
+# loose wire end 2:304.7,487.9
+# loose wire end 3:526.1,414.7
+# loose wire end 4:81.2,431.5
+# loose wire end 4:69.0,442.3
+# loose wire end 4:96.0,429.0
+# loose wire end 4:90.6,444.8
+# loose wire end 4:701.9,390.1
+# loose wire end 4:696.1,390.1
+# loose wire end 4:701.9,368.5
+# loose wire end 4:696.1,368.5
+# loose wire end 4:701.9,332.5
+# loose wire end 4:696.1,332.5
+# loose wire end 4:701.9,418.9
+# loose wire end 4:696.1,418.9
+# loose wire end 4:701.9,440.5
+# loose wire end 4:701.9,310.9
+# loose wire end 4:696.1,310.9
+# loose wire end 4:235.3,355.6
+# loose wire end 4:232.4,349.8
+# loose wire end 4:232.4,361.3
+# loose wire end 4:228.1,349.8
+# loose wire end 2:382.1,289.9
+# loose wire end 2:396.5,289.9
+# loose wire end 4:663.0,166.9
+# loose wire end 4:663.0,161.2
+--- reading
+# second reading by s1_check.py read2, mp573-schematic-04.pdf sha256 f54ed274: INCOMPLETE, 28 EYE point(s)
+.section MAIN 1
+R3 R 270R 1=N1 2=N2
+R4 R 4K7 1=N3 2=N4
+R5 R 4K7 1=N5 2=N6
+R6 R 470R 1=N7 2=N8
+R18 R 270R 1=V24+ 2=V+(N)
+R1 R 6K8 1=IN+(10) 2=N1
+R2 R 6K8 1=IN-(8) 2=N1
+R8 R 3K9 1=N13 2=N14
+R9 R 1K 1=N14 2=0V
+R10 R 2K2 1=N16 2=N17
+R11 R 4K7 1=N17 2=0V
+R13 R 1K2 1=N18 2=0V
+R15 R 4K7 1=N19 2=0V
+R16 R 10K 1=N20 2=0V
+R17 R 27K 1=FB1(S) 2=INPUT(U)
+R19 R 270R 1=N23 2=0V
+R20 R 47R 1=N24 2=0V
+C6 C 330u 1=V+(N) 2=0V
+C5 C 220p 1=N25 2=0V
+C2 C 470p 1=IN+(10) 2=N26
+C3 C 470p 1=IN-(8) 2=N26
+C4 C 47p 1=N26 2=CHASSIS(1)
+C1 C 100u 1=N1 2=0V
+R22 R 270R 1=N28 2=N29
+R24 R 12R 1=V24+ 2=V+(M)
+R21 R 1K5 1=N31 2=0V
+R23 R 10K 1=N29 2=0V
+R25 R 1K5 1=N32 2=N33
+R26 R 820R 1=OUT+(2) 2=OUT-(4)
+C7 C 1000u 1=V+(M) 2=0V
+C9 C 10n 1=N36 2=N32
+C8 C 330u 1=FB(K) 2=N29
+R40 R 2K2 1=N38 2=N39
+R29 R 68K 1=N40 2=N41
+R30 R 27K 1=V+(N) 2=N42
+R31 R 47K 1=N42 2=N43
+R32 R 5K1 1=V+(N) 2=N44
+R33 R 470R 1=N45 2=N41
+R34 R 1K5 1=N41 2=0V
+R35 R 10K 1=FB1(S) 2=0V
+R36 R 2K2 1=N46 2=N47
+R37 R 390R 1=N47 2=0V
+R38 R 1K8 1=FB2(T) 2=0V
+R39 R 47K 1=OUT(P) 2=0V
+R41 R 47K 1=N39 2=N50
+R42 R 68K 1=V+(M) 2=N51
+R43 R 1K2 1=FB(K) 2=0V
+R44 R 3K9 1=N52 2=FB(K)
+R45 R 15K 1=N53 2=0V
+R46 R 1K5 1=N54 2=0V
+R47 R 47R 1=N55 2=0V
+C24 C 10u 1=IN(L) 2=N38
+C14 C 10u 1=INPUT(U) 2=N40
+C15 C 1n5 1=N40 2=N47
+C16 C 100p 1=N40 2=N43
+C25 C 220p 1=N39 2=N51
+C26 C 4n7 1=N39 2=FB(K)
+C20 C 22u 1=N45 2=FB1(S)
+C23 C 1000u 1=N47 2=FB2(T)
+C22 C 22u 1=N46 2=OUT(P)
+C18 C 33u 1=N42 2=0V
+C17 C 680p 1=N43 2=0V
+C21 C 1n 1=N46 2=0V
+C19 C 330u 1=N41 2=0V
+C29 C 330u 1=V+(M) 2=N55
+C27 C 100u 1=OUT(B) 2=N52
+C28 C 330p 1=N52 2=FB(K)
+Q1 NPN BC550C B=N40 C=N43 E=N47
+Q4 NPN BC550C B=N39 C=N51 E=FB(K)
+Q2 NPN BC550C B=N43 C=N44 E=N45
+Q5 NPN BC550C B=N51 C=OUT(B) E=N53
+Q3 NPN BC550C B=N44 C=V+(N) E=N46
+Q6 NPN 2N6488 B=N53 C=OUT(B) E=N55
+R62 R 4K7 1=N58 2=N59
+R69 R 470R 1=N60 2=N61
+R61 R 2M2 1=N62 2=0V
+R63 R 100K 1=N60 2=N63
+R64 R 100K 1=N63 2=0V
+R65 R 2M2 1=N59 2=N63
+R66 R 1K8 1=N64 2=N65
+R67 R 270R 1=N65 2=0V
+R68 R 47K 1=N66 2=0V
+C34 C 470n 1=N62 2=N58
+C36 C 330u 1=N65 2=N66
+C37 C 330u 1=N60 2=0V
+C35 C 33u 1=N63 2=0V
+D11 DIODE 1N914 A=N59 K=N60
+D12 DIODE 1N914 A=0V K=N59
+--- comparison
+first netlist: 125 parts, 75 nets | reading: 88 parts | compared: 88 parts
+nets right 62 | wrong 4 | missing 11
+parts only in the first netlist: J1 SW1 RLY1b RLY1a RLY2a RLY2b RLY3a RLY3b T1 CT1S SW4a60 SW4a50 SW4a40 SW4a30 SW4a20 SW4a10 R14 R12 SW4b60 SW4b50 SW4b40 SW4b30 SW4c60 SW4c50 SW4c40 SW4c30 SW4c20 SW4c10 SW4d60 SW4d50 P1a P1b T2 SW3a SW3b P2 Q8
+parts only in the reading: 
+not comparable (other pin names): 
+missing nets: V48 T1_4 PLINK T1_3 T1_9 G60 G40T G30T A T2_3 T2_5
+value text differs: R3: 270 / 270R; R6: 470 / 470R; R20: 47 / 47R; R19: 270 / 270R; R18: 270 / 270R; R33: 470 / 470R; R37: 390 / 390R; R24: 12 / 12R; R22: 270 / 270R; R26: 820 / 820R; R47: 47 / 47R; R67: 270 / 270R; R69: 470 / 470R
+WRONG 0V: 0V: C1.2 C17.2 C18.2 C19.2 C21.2 C35.2 C37.2 C5.2 C6.2 C7.2 D12.A R11.2 R13.2 R15.2 R16.2 R19.2 R20.2 R21.2 R23.2 R34.2 R35.2 R37.2 R38.2 R39.2 R43.2 R45.2 R46.2 R47.2 R61.2 R64.2 R67.2 R68.2 R9.2 (lacks C4.2)
+WRONG CHASSIS(1): 0V: C4.2 (lacks C1.2 C17.2 C18.2 C19.2 C21.2 C35.2 C37.2 C5.2 C6.2 C7.2 D12.A R11.2 R13.2 R15.2 R16.2 R19.2 R20.2 R21.2 R23.2 R34.2 R35.2 R37.2 R38.2 R39.2 R43.2 R45.2 R46.2 R47.2 R61.2 R64.2 R67.2 R68.2 R9.2)
+WRONG V24+: VP: R18.1 R24.1 (lacks R69.1)
+WRONG N61: VP: R69.1 (lacks R18.1 R24.1)
+rc=0

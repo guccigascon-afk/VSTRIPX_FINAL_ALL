@@ -1,0 +1,18 @@
+        """(d1) `gmk.ospick._onset()` must NOT swallow `SystemExit`."""
+        from gmk import ospick
+    
+        with patch('gmk.dk.dk_setup', side_effect=SystemExit('boom')):
+>           with pytest.raises(SystemExit):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE SystemExit
+
+tests/test_bundle3_vca_hardening.py:238: Failed
+=========================== short test summary info ============================
+FAILED tests/test_bundle3_vca_hardening.py::test_ospick_onset_does_not_swallow_system_exit
+1 failed, 10 passed in 5.09s
+  FAIL fake
+freeze      FAIL check --release does not pass: nothing was re-run (--all re-runs the evidence anyway)
+=> NOT FROZEN (1)
+Ran 9 tests in 1.453s
+
+OK

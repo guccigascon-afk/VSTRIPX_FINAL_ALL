@@ -1,0 +1,15 @@
+$ python3 -I gearmodkit/kit/tests/test_sources_connector.py gearmodkit/kit/tools/gmk.py version
+HEAD 41909ed dirty:  M gearmodkit/kit/tests/test_sources_connector.py 
+version: 1176: `sources add` with an id in use replaced the row and its sha256 in silence: what cited the id now rests on another file
+  FAIL  NEG same id, the file changed: refused, old sha named, row untouched
+        got: (0, 'updated m (file, sha=f88d78cc) -> ve/sources/manifest.tsv\n')
+  FAIL  NEG same id, another file: refused, old sha named, row untouched
+        got: (0, 'updated m (file, sha=669b3435) -> ve/sources/manifest.tsv\n')
+  FAIL  NEG same id, a bare URL: refused, old sha named, row untouched
+        got: (0, 'updated m (url, sha=-) -> ve/sources/manifest.tsv\n')
+  FAIL  NEG --new-version without a reason
+        got: ector saved (`--text FILE` = FILE):\n  its JSON result as it is (one or more pages, the URL is read from it) or the page text (URL before the file); one --quote per page. Excerpts, search results, an HTTP error are refused.\n  A PDF: text by pdftotext, the file kept in sources/docs/ and in manifest.tsv; without text (a drawing, a scan) it is kept, not logged, rc 2. A blank one is refused.\n  text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.\n  `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the\n  page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line\n  `ACCEPT_SRC S0nn: reason >=15 chars`.\n')
+  FAIL  --new-version "<reason>": replaced, the old sha and the reason stay in the row
+        got: text (a drawing, a scan) it is kept, not logged, rc 2. A blank one is refused.\n  text >=800 chars, not a login wall, shots = real PNG/JPEG >=10KB >=300x300; row target = <url>#browser, tool=browser.\n  `sources audit` (so check --release): tool must be kit-fetch|browser|kit-grep|project_search; body_sha re-verified; FOUND needs the quote inside the\n  page; a kit-fetch page with content images in designer-forum|build-thread|bench needs them downloaded by the kit (`# img:` lines) or a paired attach with a shot. Escape: DECISIONS.md line\n  `ACCEPT_SRC S0nn: reason >=15 chars`.\n', '# sources/manifest.tsv — Gear Mod Kit WP1 source ledger (do not package sources/ binaries into releases)\n# id\tkind\ttarget\tdate\tsha256\tpage\tnote\n# kind: file | drawing (shows the wiring, `sources add --drawing`; Gate `schematic:`) | url | excerpt\nm\turl\thttps://maker.example/m\t2026-12-25\t-\t1\t-\n')
+=> FAIL (5 failed)
+rc=1

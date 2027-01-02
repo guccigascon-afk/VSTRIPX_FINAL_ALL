@@ -17,13 +17,15 @@ if(VDL_BUILD_TESTS)
     add_test(NAME realtime_core COMMAND rt_probe)
 endif()
 if(VDL_BUILD_PLUGIN)
-    set(VDL_JUCE_DIR "" CACHE PATH "Local JUCE checkout, or download pinned 9.0.4")
+    set(VDL_JUCE_DIR "" CACHE PATH "Local JUCE checkout, or download pinned 8.0.12")
     if(VDL_JUCE_DIR)
         add_subdirectory("${VDL_JUCE_DIR}" JUCE)
     else()
         include(FetchContent)
-        FetchContent_Declare(JUCE URL https://codeload.github.com/juce-framework/JUCE/zip/refs/tags/9.0.4
-            URL_HASH SHA256=16ad4cfca70b73df6352e4e840ba5dc2e755d36b8ab2dd976ef3ecedcd18f6a9 DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        FetchContent_Declare(JUCE
+            GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+            GIT_TAG 8.0.12
+            GIT_SHALLOW TRUE)
         FetchContent_MakeAvailable(JUCE)
     endif()
     juce_add_plugin(VDLRaw BUNDLE_ID "audio.vdoan.satdemo" COMPANY_NAME "V Doan Audio" PRODUCT_NAME "VDLSatDemo"
@@ -35,7 +37,7 @@ if(VDL_BUILD_PLUGIN)
     target_include_directories(VDLRaw PUBLIC source)
     target_compile_features(VDLRaw PUBLIC cxx_std_17)
     target_compile_definitions(VDLRaw PUBLIC NOMINMAX JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-    target_link_libraries(VDLRaw PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+    target_link_libraries(VDLRaw PRIVATE juce::juce_audio_utils juce::juce_gui_basics juce::juce_gui_extra PUBLIC juce::juce_recommended_config_flags)
     if(VDL_BUILD_TESTS)
         add_executable(callback_rt tests/callback_rt.cpp)
         target_link_libraries(callback_rt PRIVATE VDLRaw juce::juce_audio_utils)

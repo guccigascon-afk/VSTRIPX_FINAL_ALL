@@ -1,0 +1,48 @@
+section	ref	param	value	units	tap_or_taper	provenance	source_id	notes
+XFMR_IN	T1	model	Triad HS-56	part	600/250/150/60_ohm	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	DWG. E-72,658-2 input strapping table; EQP-1A3 SS uses HS-56V
+XFMR_IN	T1	turns_ratio	1:1	ratio	overall	MEASURED_DATASHEET	SRC_TRIAD_HS56	600/250/150/62.5 pri to sec
+XFMR_IN	T1	primary_inductance_1_6	21-49	H	5V@60Hz_short_3_4	MEASURED_DATASHEET	SRC_TRIAD_HS56	Triad HS-56 official datasheet @25C
+XFMR_IN	T1	dcr_windings	9.46/16.60/17.80/10.71	ohm	1-2/2-3/4-5/5-6	MEASURED_DATASHEET	SRC_TRIAD_HS56	Pri total ~54.57 ohm; sec 8.40/15.10/19.70/11.80 ohm
+XFMR_INT	T2	model	Triad HS-29	part	20k/5k:80k/20k	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	DWG. E-72,658-2 interstage; EQP-1A3 SS omits
+XFMR_INT	T2	turns_ratio	1:2	ratio	overall	MEASURED_DATASHEET	SRC_TRIAD_HS29	Step-up to ECC-83/12AX7 push-pull grids
+XFMR_INT	T2	primary_inductance_1_4	600	H	min_1V@60Hz_2+3	MEASURED_DATASHEET	SRC_TRIAD_HS29	Triad HS-29 official datasheet @25C
+XFMR_INT	T2	dcr_windings	935/1020/1647/2272	ohm	1-2/3-4/5-6/7-8	MEASURED_DATASHEET	SRC_TRIAD_HS29	Official datasheet DCR measurements
+XFMR_OUT	T3	model	Peerless S-217-D	part	12500:600_ohm	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	DWG. E-72,658-2 output straps 600/300/150/75 ohm
+XFMR_OUT	T3	turns_ratio	4.56:1	ratio	12500:600_ohm	MEASURED_DATASHEET	SRC_BURINAUDIO_S217D	sqrt(12500/600)=4.564; EQP-1A3 SS uses HS-56V
+XFMR_OUT	T3	dcr_and_leakage	NA	ohm	unknown	UNVERIFIED	SRC_SOWTER_EQP1A_PDF	Original Peerless S-217-D datasheet DCR/Lk not extracted
+TERM	R_in_term	resistance	620	ohm	fixed	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Input secondary termination resistor (DWG. E-72,658-2 & p.9)
+TERM	R_hc_damp	resistance	75	ohm	fixed	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Series damping resistor in Treble Cut branch (p.9)
+TERM	R_lf_ser	resistance	1000	ohm	fixed	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	1k fixed divider/shunt resistor in LF section (p.9)
+TERM	R_lf_ret	resistance	10000	ohm	fixed	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	10k return resistor in LF/HF junction (p.9; Gyraf 02-2002 errata)
+POT	P_lf_boost	resistance	10000	ohm	log_JA-1031	MEASURED_DATASHEET	SRC_PULTEC_MANUAL_2	Allen-Bradley Type JA-1031 audio/log taper
+POT	P_lf_atten	resistance	100000	ohm	log_JA-1041	MEASURED_DATASHEET	SRC_PULTEC_MANUAL_2	Allen-Bradley JA-1041 / Ohmite CA-1041 audio/log taper
+POT	P_hf_boost	resistance	10000	ohm	lin_JU-1031	MEASURED_DATASHEET	SRC_PULTEC_MANUAL_2	Allen-Bradley JU-1031 / Ohmite CU-1031 linear taper
+POT	P_hf_atten	resistance	1000	ohm	lin_JU-1021	MEASURED_DATASHEET	SRC_PULTEC_MANUAL_2	Allen-Bradley JU-1021 / Ohmite CU-1021 linear taper
+POT	P_bw	resistance	2500	ohm	lin_JU-2521	MEASURED_DATASHEET	SRC_PULTEC_MANUAL_2	Allen-Bradley JU-2521 / Ohmite CU-2521 linear taper (sharp->broad)
+LF_BOOST	C_lb_100	capacitance	0.33	uF	100Hz_step	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Cumulative ladder base cap at 100 Hz (p.9)
+LF_BOOST	C_lb_60	capacitance	0.22	uF	60Hz_add_0.55uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.33 uF -> 0.55 uF total at 60 Hz (p.9)
+LF_BOOST	C_lb_30	capacitance	0.82	uF	30Hz_add_1.37uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.55 uF -> 1.37 uF total at 30 Hz (p.9)
+LF_BOOST	C_lb_20	capacitance	1.5	uF	20Hz_add_2.87uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 1.37 uF -> 2.87 uF total at 20 Hz (p.9)
+LF_CUT	C_lc_100	capacitance	0.012	uF	100Hz_step	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Cumulative ladder base cap at 100 Hz (p.9)
+LF_CUT	C_lc_60	capacitance	0.0082	uF	60Hz_add_0.0202uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.012 uF -> 0.0202 uF total at 60 Hz (p.9)
+LF_CUT	C_lc_30	capacitance	0.027	uF	30Hz_add_0.0472uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.0202 uF -> 0.0472 uF total at 30 Hz (p.9)
+LF_CUT	C_lc_20	capacitance	0.058	uF	20Hz_add_0.1052uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.0472 uF -> 0.1052 uF total at 20 Hz (p.9)
+HF_BOOST	L_hf_3k	inductance	150	mH	3kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.018 uF (f0=3063 Hz, +2.1%)
+HF_BOOST	C_hf_3k	capacitance	0.018	uF	3kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=150 mH (p.9)
+HF_BOOST	L_hf_4k	inductance	82	mH	4kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.018 uF (f0=4143 Hz, +3.6%)
+HF_BOOST	C_hf_4k	capacitance	0.018	uF	4kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=82 mH (p.9)
+HF_BOOST	L_hf_5k	inductance	68	mH	5kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.015 uF (f0=4983 Hz, -0.3%)
+HF_BOOST	C_hf_5k	capacitance	0.015	uF	5kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=68 mH (p.9)
+HF_BOOST	L_hf_8k	inductance	47	mH	8kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.0082 uF (f0=8107 Hz, +1.3%)
+HF_BOOST	C_hf_8k	capacitance	0.0082	uF	8kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=47 mH (p.9)
+HF_BOOST	L_hf_10k	inductance	33	mH	10kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.0082 uF (f0=9675 Hz, -3.2%)
+HF_BOOST	C_hf_10k	capacitance	0.0082	uF	10kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=33 mH (p.9)
+HF_BOOST	L_hf_12k	inductance	33	mH	12kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.0056 uF (f0=11708 Hz, -2.4%)
+HF_BOOST	C_hf_12k	capacitance	0.0056	uF	12kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=33 mH (p.9)
+HF_BOOST	L_hf_16k	inductance	27	mH	16kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ C_hf=0.0033 uF (f0=16861 Hz, +5.4%)
+HF_BOOST	C_hf_16k	capacitance	0.0033	uF	16kHz_tap	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Paired w/ L_hf=27 mH (p.9)
+HF_BOOST	L_hf_dcr	resistance	15	ohm	bound_coil_esr	BOUND	SRC_VINTAGEWINDINGS	MPP core winding DCR not printed on p.9; sensitivity checked
+HF_BOOST	L_hf_c_stray	capacitance	NA	pF	unknown	UNVERIFIED	SRC_VINTAGEWINDINGS	Inductor interwinding stray capacitance not measured on real unit
+HF_CUT	C_hc_20k	capacitance	0.068	uF	20kHz_step	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Cumulative base cap at 20 kHz (p.9)
+HF_CUT	C_hc_10k	capacitance	0.068	uF	10kHz_add_0.136uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.068 uF -> 0.136 uF total at 10 kHz (p.9)
+HF_CUT	C_hc_5k	capacitance	0.22	uF	5kHz_add_0.356uF	MEASURED_SCHEMATIC	SRC_SOWTER_EQP1A_PDF	Adds to 0.136 uF -> 0.356 uF total at 5 kHz (p.9)

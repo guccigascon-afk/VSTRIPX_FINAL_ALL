@@ -1,0 +1,64 @@
+=== LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===
+Node                   DK (V)  ngspice (V)   Delta (mV)
+B1                   0.961792     0.961783      +0.0097
+B3                   3.342270     3.342242      +0.0280
+BIASW                0.995387     0.995378      +0.0097
+C1C                  3.964201     3.964146      +0.0550
+C1R1                 0.961792     0.961783      +0.0097
+COL                 23.105380    23.105390      -0.0100
+E3                   2.766770     2.766743      +0.0270
+F                    0.000000     0.000000      +0.0000
+FB                   0.353110     0.353111      -0.0010
+IN                   0.000000     0.000000      +0.0000
+K                    0.353110     0.353111      -0.0010
+KC                   0.353110     0.353111      -0.0010
+KG                   0.353110     0.353111      -0.0010
+OUT                 -0.000000     0.000000      -0.0000
+SN                   0.000000     0.000000      +0.0000
+VCC                 24.000000    24.000000      +0.0000
+
+=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===
+SKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)
+
+=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===
+solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB
+  Level   Gain DK   Gain SP    dGain   Max dH
+  -10.0   +18.506   +18.506   0.0000    0.000  solver
+          +18.506   +18.506   0.0000    0.000  model
+   +0.0   +18.506   +18.506   0.0000    0.000  solver
+          +18.506   +18.506   0.0000    0.000  model
+  +10.0   +17.911   +17.911   0.0000    0.000  solver
+          +17.911   +14.325   3.5860   38.150  model  FAIL
+
+THD FAIL at --per 15: re-running settled (--per 240 --ana 10); the result below decides.
+=== LAYER 1A: DC OP (dk vs ngspice, tol 1.0 mV) ===
+Node                   DK (V)  ngspice (V)   Delta (mV)
+B1                   0.961792     0.961783      +0.0097
+B3                   3.342270     3.342242      +0.0280
+BIASW                0.995387     0.995378      +0.0097
+C1C                  3.964201     3.964146      +0.0550
+C1R1                 0.961792     0.961783      +0.0097
+COL                 23.105380    23.105390      -0.0100
+E3                   2.766770     2.766743      +0.0270
+F                    0.000000     0.000000      +0.0000
+FB                   0.353110     0.353111      -0.0010
+IN                   0.000000     0.000000      +0.0000
+K                    0.353110     0.353111      -0.0010
+KC                   0.353110     0.353111      -0.0010
+KG                   0.353110     0.353111      -0.0010
+OUT                 -0.000000     0.000000      -0.0000
+SN                   0.000000     0.000000      +0.0000
+VCC                 24.000000    24.000000      +0.0000
+
+=== LAYER 1B: FR (gmk ac vs ngspice .ac) ===
+SKIPPED: nonlinear device on signal path (gmk ac leaves Q/J/V/D OPEN; use spice ac)
+
+=== LAYER 1C: THD (dk thd vs ngspice .tran, tol 0.05 dB gain / 0.2 dBc harm > -90 dBc) ===
+solver row = ngspice on `dk match` cards (decides); model row = ngspice on the full cards (diode caps, op-amp macromodel): reported, FAIL only above 1.0 dB
+  Level   Gain DK   Gain SP    dGain   Max dH
+  -10.0   +18.506   +18.506   0.0000    0.000  solver
+          +18.506   +18.506   0.0000    0.000  model
+   +0.0   +18.506   +18.506   0.0000    0.000  solver
+          +18.506   +18.506   0.0000    0.000  model
+  +10.0   +18.286   +18.285   0.0010    0.010  solver
+          +18.286    +3.708  14.5780   46.290  model  FAIL

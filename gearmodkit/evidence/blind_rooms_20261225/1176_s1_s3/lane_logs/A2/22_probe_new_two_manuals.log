@@ -1,0 +1,14 @@
+$ /home/claude/lanes/log_A2/probe.sh 1176LN ua2009=1176ln_manual.pdf ua2002=180926_manual.pdf
+# 2026-12-25T09:29:41Z HEAD b5b1fc1 dirty:  M gearmodkit/kit/tests/test_anchor_specs.py  M gearmodkit/kit/tools/gmk/specs.py 
+--- anchor specs 
+# 6 number(s) printed by the maker without a row; add `;set=<switch and pot positions>` to cond
+M1	out_dbu	holdout	f=20;ref_f=1000	-60	0	1	ua2009	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB
+M2	out_dbu	holdout	f=20000;ref_f=1000	-60	0	1	ua2009	service_manual	Frequency Response: 20 Hz to 20 kHz ± 1 dB
+M3	out_dbu	holdout	f=1000	-45	0	1	ua2009	service_manual	Gain: 45 dB, ± 1 dB
+M4	thd_max_pct	holdout	f=50;at=out	22	0.5	-	ua2009	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz - 15 kHz (ĐOÁN: printed as `>`, read as at most)
+M5	thd_max_pct	holdout	f=15000;at=out	22	0.5	-	ua2009	service_manual	Distortion: > 0.5% T.H.D. from 50 Hz - 15 kHz (ĐOÁN: printed as `>`, read as at most)
+M6	thd_max_pct	holdout	f=1000;at=out	22	0.5	-	ua2009	service_manual	Distortion: with limiting, at 1.1 seconds release setting. Output of +22 dBm with no greater than 0.5% T.H.D.
+rc=0
+--- stage check S0 with these rows
+S0          FAIL: missing `## Đích và cách đo` | missing `## Bản đồ linh hồn`
+rc=0

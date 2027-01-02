@@ -4,17 +4,21 @@
 - Oracle DSP đã qua S3 (`null <= -120 dB`, `fails == 0`).
 
 ## Bước
-0. Baseline Oracle (DK C++, không phải phần cứng): `gmk.py dk verify-cpp <net> ... --fs 48000|96000|192000 --os <N> --bench-sec 0.5`, mỗi `--fs` một lần, lấy dòng `CPU` (ns/spl, `% @fs`, `x RT`, `newton`). Chốt ngân sách với người dùng; bảng CPU vào `DECISIONS.md`, output lưu `cpu*.txt`.
-1. Tối ưu theo AGENTS › 4b, dừng khi lợi CPU `< 5%`: trùng bit (gộp hằng số, precompute ma trận); dưới ngưỡng tai (`--linearize REF,...`, `gmk.py ear oracle.wav product.wav --null <ngưỡng>`); vùng GHI: `abx make` / `abx score` (`>= 12/16`).
-2. `gmk.py audit-4b $NL --dsp dsp --levels <d1,d2,d3> [--params '{"drive":0}']`: render qua `Engine` plugin (bù PDC), so Oracle 8x: null, gain tuyệt đối (> 0.5 dB = SỬA), THD; thêm 1 negative control FAIL (`--params '{"output":1}'`). SAT base: `--vfs-in/--vfs-out`; WAV ngoài: `--product`.
-3. Đo lại CPU cùng máy/`--fs`/`--os`; bảng trước/sau vào `DECISIONS.md`. Oversampling, aliasing, PDC theo AGENTS › 4b; RT safety, bypass, ổn định mọi preset/pot.
-4. Build VST3/AU, `pluginval` (strictness 10, như gate). (Nếu có `CASE_STUDY.md`, ghi ngắn mục `## S4`.)
+- Tool: `gmk.py tools S4`.
+- Tùy chọn (out-of-process): `DawDreamer`.
+0. `gmk.py os-pick $NL --levels <làm việc>,<ép>` TRƯỚC (`--config` nếu nhiều nấc), `dk bridge` đúng `--os N [--linearize ..]` (ghi `- emit:`), rồi `os-pick --cpu-only --dsp dsp`: CPU stereo cả plugin (`os-pick` tại `NMR <= 0 dB` = thước tối ưu duy nhất; `FAIL > 95%` @ `<= 96 kHz` = cầu chì RT; ghi `%` thực đo & flatness `worst/1kHz`). Bảng→`DECISIONS.md`.
+1. Tối ưu (AGENTS›4b), dừng khi lợi CPU `< 5%`. `os-pick` tự bỏ linh kiện không nghe ra.
+2. `gmk.py audit-4b $NL --dsp dsp --levels <d1,d2,d3> --f 1000,5000 --neg [--config ..]`: so Oracle 16x (null, gain>0.5dB=SỬA, THD; `--neg` FAIL); 3 mức, ≥1 `THD..PASS`, mọi pot. SAT: `--vfs-in/--vfs-out`; WAV: `--product`.
+3. Đo lại CPU cùng máy/`--fs`/`--os`→`DECISIONS.md`; OS, alias, PDC (AGENTS›4b); RT safety, bypass, preset/pot.
+4. `extra/wrapper_check.py dsp --juce <JUCE> --save evidence/wrapper.txt` (build=`Engine`); `gmk.py dsp-stamp --vst3 <.vst3> > evidence/pluginval.txt`; `pluginval --strictness-level 10 --validate <.vst3> >> evidence/pluginval.txt`. `CASE_STUDY.md`: ghi `## S4`.
+5. Strip: mỗi số HW (số+nguồn+DESIGNER/builder/manual) 1 test; lệch xếp ngưỡng tai; KHỚP/LỆCH/ĐÃ BIẾT/KHÔNG KIỂM ĐƯỢC. Cấm ghi "1:1 hardware" khi còn LỆCH/ĐÃ BIẾT.
 
 ## Ra
-- Bảng CPU trước/sau, `ear --null` / `abx`; VST3 sạch warning, `pluginval` PASS.
+- Bảng CPU trước/sau, `os-pick`; VST3 sạch warning, `pluginval` PASS.
 
 ## Cấm
-- Không ghi "xong" khi chưa build VST3 và chạy `pluginval`; không cắt mù khi chưa có `ear`/`abx`.
+- Không ghi "xong" khi chưa build VST3+`pluginval`; không cắt mù khi chưa có `os-pick`.
 
 ## Xử lý kẹt
-- Aliasing cao ở `15 kHz`: tăng `--os` hoặc lọc quanh khâu phi tuyến. `abx` nghe ra: hoàn tác bước đó hoặc tăng Newton/`--os`.
+- `audit-4b --f 5000` chỉ trượt Spur/Null (gain/hài BỎ QUA): mức làm việc→tăng `--os`; quá tải→`os-pick` quyết.
+- `os-pick` báo `over`: hoàn tác, tăng `--os`, hoặc mức nó in (ghi Gap).

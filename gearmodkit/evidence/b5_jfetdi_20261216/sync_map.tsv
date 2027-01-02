@@ -1,0 +1,6 @@
+# NAME	expr (biểu thức ref, hoặc - = không thuộc netlist)	nguồn	trạng thái (hãng / số đo / PROXY / PLACEHOLDER / UNVERIFIED)	value (chỉ fixture, số; gmk.py spice đọc)
+V+	-	VDL_JFETDI design spec: +24V single-rail Class-A supply	hãng	24
+T1_LM	-	VDL_JFETDI output transformer 1:1 design spec: 15 H primary Lm	hãng	15
+T1_DCR_P	-	VDL_JFETDI output transformer 1:1 design spec: 50 ohm primary DCR	hãng	50
+T1_DCR_S	-	VDL_JFETDI output transformer 1:1 design spec: 50 ohm secondary DCR	hãng	50
+T1_K	-	VDL_JFETDI output transformer 1:1 design spec: k=0.999 (Ll=15 mH)	hãng	0.999

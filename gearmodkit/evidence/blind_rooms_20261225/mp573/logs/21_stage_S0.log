@@ -1,0 +1,7 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py stage check S0 --root MP573
+== gmk 0.16.31 stage check S0
+DECISIONS   DECISIONS.md | netlist (unlocked)
+S0          FAIL: 1 number(s) the maker prints have no row in targets.tsv: The total max gain of the MP573 settles as follow: 6dB (input TX) + 35dB (stage 1) + 25dB (stage 2) + 4dB (output TX) = 70dB -> `gmk.py anchor specs --root MP573 >> targets.tsv`, or a line `# skip <src_id> <kind> <value>: <reason>` there | `## Đích và cách đo` còn ô chưa điền: <5 dòng, máy phải làm gì với âm nhạc>, <capture / spec / plot: file hoặc manual, trang>, <mức vào, núm, mode>, <tài liệu hiệu chỉnh, test point> | `## Bản đồ linh hồn` còn ô chưa điền: <Lm, lõi, THD@LF>, <THD @20 Hz, +4…+20 dBu>, <biến áp ra>, <manual/review, trang>
+current     S0
+=> FAIL
+rc=1

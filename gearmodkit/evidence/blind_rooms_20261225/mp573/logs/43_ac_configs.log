@@ -1,0 +1,16 @@
+python3 -I /home/user/pl_mp573/kit/gear-mod-kit/kit/tools/gmk.py spice ac MP573/netlist/MP573_R1.net --models MP573/spice/models.lib --map MP573/sync_map.tsv --in INP,INN --out OUTP,OUTN --rs 150 --config G10=SW4?10=HI,SW3=HI,P1=0.5;G20=SW4?20=HI,SW3=HI,P1=0.5;G30=SW4?30=HI,SW3=HI,P1=0.5;G40=SW4?40=HI,SW3=HI,P1=0.5;G50=SW4?50=HI,SW3=HI,P1=0.5;G60=SW4?60=HI,SW3=HI,P1=0.5;MIN=SW4?10=HI,SW3=HI,P1=0;MAX=SW4?60=HI,SW3=HI,P1=1;MAX300=SW4?60=HI,SW3=HI,P1=1,RLY3=HI;LINE=SW4?40=HI,SW3=HI,P1=0.5,RLY2=HI --at 10,20,100,1000,10000,20000,50000
+# gmk 0.16.31 spice ac | netlist MP573/netlist/MP573_R1.net sha256 77c4a07e | set - | models MP573/spice/models.lib 685f741e | map MP573/sync_map.tsv | load - | rs 150
+# in INP,INN out OUTP,OUTN | .ac at the .op point | OPEN: - | models not VERIFIED (source and fit range in the .lib): 1N914 UNVERIFIED, 2N6488 UNVERIFIED, 2SK170 UNVERIFIED, BC550C UNVERIFIED
+config           10 Hz       20 Hz      100 Hz     1000 Hz    10000 Hz    20000 Hz    50000 Hz
+G10             +9.165      +8.454      +8.125      +8.110      +7.921      +7.202      +2.361
+G20            +18.798     +18.087     +17.752     +17.737     +17.565     +16.887     +12.057
+G30            +28.800     +28.100     +27.786     +27.772     +27.615     +26.985     +22.455
+G40            +38.813     +38.113     +37.800     +37.786     +37.666     +37.126     +32.608
+G50            +48.088     +47.391     +47.079     +47.066     +47.028     +46.700     +42.119
+G60            +58.184     +57.714     +57.476     +57.468     +57.514     +57.364     +51.100
+MIN             -1.024      -1.677      -1.968      -1.981      -2.170      -2.883      -7.681
+MAX            +68.837     +68.047     +67.737     +67.725     +67.773     +67.627     +61.390
+MAX300         +72.455     +71.636     +71.314     +71.302     +71.285     +71.005     +65.986
+LINE           +10.583      +9.939      +9.644      +9.631      +9.524      +9.033      +5.044
+=> spice ac OK: INP,INN -> OUTP,OUTN, gain in dB, 10 config(s) x 7 frequencies
+rc=0

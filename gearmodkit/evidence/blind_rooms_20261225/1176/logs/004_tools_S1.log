@@ -1,0 +1,314 @@
+$ python3 -I /home/user/pl_1176/kit/gear-mod-kit/kit/tools/gmk.py tools S1
+USE all Firecrawl MCP: Đọc trọn 1 trang thành markdown (scrape), tìm web
+    topic 101 soundskulptor: đủ 12 bài; mỗi lần đọc 1 credit, tìm 2 credit [thử 23/12/2026, số ở cột reason]
+    https://mcp.firecrawl.dev | service (server AGPL-3.0) (chỉ chạy, không chép) | MCP | Linux: connector của agent | Windows: connector của agent
+USE all gmk sources fetch: Đọc trang và PDF, lưu làm bằng chứng (web scraper của kit)
+    11/13 trang thử đọc được; groupdiy 403 và diyaudio chặn bot thì ghi BLOCKED [thử 23/12/2026, số ở cột reason]
+    kit/tools/gmk/sources.py | kit | command | Linux: python3 kit/tools/gmk.py sources fetch LỚP URL | Windows: python3 kit/tools/gmk.py sources fetch LỚP URL
+USE all Parallel Search MCP: Tìm web, trả đoạn trích đọc được ngay (web search)
+    1 câu hỏi 1073 THD: 10 trang, có số đo thật của Sound On Sound ngay trong đoạn trích [thử 23/12/2026, số ở cột reason]
+    https://search.parallel.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+USE all Playwright + Chromium: Mở trang cần JavaScript (rendered browser)
+    skills.sh 653 thành 4691 ký tự, MCP registry 437 thành 16058; không mở được trang đã từ chối [thử 23/12/2026, số ở cột reason]
+    https://github.com/microsoft/playwright-python | Apache-2.0 | python | Linux: pip install playwright && playwright install chromium | Windows: pip install playwright && playwright install chromium
+USE S1 pdf_curve: Đọc đường cong vẽ bằng nét vector trong PDF ra CSV, trục lin/log, không cần trình duyệt (digitize curve)
+    Motorola 500 mW DO-35 (6-101) hình 11: 11 điểm lệch tối đa 0.024 % so với script riêng; ảnh quét thì báo FAIL [kit/tests/test_pdf_curve.py]
+    kit/tools/extra/pdf_curve.py | kit | command | Linux: pip install pdfplumber | Windows: pip install pdfplumber
+USE S1 pdfplumber: Đọc bảng và nét vẽ vector trong PDF
+    dùng khi pdftotext làm vỡ bảng [kit/TOOLS.md]
+    https://github.com/jsvine/pdfplumber | MIT | python | Linux: pip install pdfplumber | Windows: pip install pdfplumber
+USE S1 poppler (pdftotext, pdfimages, pdftoppm): Đọc chữ, bảng, ảnh từ PDF datasheet
+    kit gọi pdftotext trong `sources fetch` [gears docs/evidence_2026-12-23/reuse_plan.txt]
+    https://poppler.freedesktop.org | GPL-2.0 (chỉ chạy, không chép) | command | Linux: apt install poppler-utils | Windows: winget install oschwartz10612.Poppler
+USE S1 VTSpicer: Khớp mô hình đèn pentode/triode từ điểm datasheet (tube model fit)
+    EF86 trung vị 3.29 %, tối đa 24.3 %; MIT chỉ ghi trong README [kit/TOOLS.md]
+    https://github.com/4109code/vtspicer | MIT | python | Linux: git clone https://github.com/4109code/vtspicer | Windows: git clone https://github.com/4109code/vtspicer
+USE S1 WebPlotDigitizer: Lấy điểm số từ đồ thị trong datasheet (digitize curve)
+    JJ E88CC lệch trung vị 0.13-0.18 %, tối đa 1.3-2.2 %; bản v5 đóng nguồn [kit/TOOLS.md]
+    https://github.com/automeris-io/WebPlotDigitizer | AGPL-3.0 (chỉ chạy, không chép) | desktop | Linux: https://automeris.io | Windows: https://automeris.io
+OPTION all Bright Data MCP: Đọc trang, tìm Bing/Google
+    topic 101 đủ 12 bài; tìm kiếm ra nhiều trang rác; không dùng để vượt trang đã từ chối [thử 23/12/2026, số ở cột reason]
+    https://mcp.brightdata.com/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+OPTION all Crawl4AI: Đọc trang ra markdown bằng trình duyệt (scraper)
+    2/2 trang: 21003 và 24996 ký tự markdown; có soát robots [thử 23/12/2026, số ở cột reason]
+    https://github.com/unclecode/crawl4ai | Apache-2.0 | python | Linux: pip install crawl4ai && crawl4ai-setup | Windows: pip install crawl4ai && crawl4ai-setup
+OPTION all dsh-rep-verify: Kiểm bằng chứng agent nộp
+    17/17 bằng chứng sai bị từ chối; chỉ là bộ kiểm [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    unknown | Apache-2.0 | command | Linux: unknown | Windows: unknown
+OPTION all DVC: Khóa file bằng chứng theo hash
+    báo file bị sửa; sha256sum 79/79 đủ dùng [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/iterative/dvc | Apache-2.0 | command | Linux: pip install dvc | Windows: pip install dvc
+OPTION all Glama MCP directory: Danh bạ MCP server (marketplace)
+    trang tìm đọc được bằng `sources fetch` [thử 23/12/2026, số ở cột reason]
+    https://glama.ai/mcp/servers | service | web | Linux: https://glama.ai/mcp/servers?query=spice | Windows: https://glama.ai/mcp/servers?query=spice
+OPTION all Jina Reader: Đọc 1 trang thành markdown, không cần tài khoản
+    review 5208 byte, topic 101 27419 byte; bản miễn phí có giới hạn tốc độ [thử 23/12/2026, số ở cột reason]
+    https://r.jina.ai | service (Apache-2.0 code) | command | Linux: curl https://r.jina.ai/URL | Windows: curl https://r.jina.ai/URL
+OPTION all MCP Registry: Danh bạ MCP server chính thức (marketplace)
+    API trả lời không cần khóa [thử 23/12/2026, số ở cột reason]
+    https://registry.modelcontextprotocol.io | MIT | web | Linux: https://registry.modelcontextprotocol.io/v0/servers?search=TỪ | Windows: https://registry.modelcontextprotocol.io/v0/servers?search=TỪ
+OPTION all monolith: Lưu trọn trang thành 1 file HTML
+    đã lưu trang ESP [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/Y2Z/monolith | 0BSD | command | Linux: cargo install monolith | Windows: cargo install monolith
+OPTION all shot-scraper: Chụp ảnh trang làm bằng chứng (screenshot)
+    đã chụp trang ESP [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/simonw/shot-scraper | Apache-2.0 | command | Linux: pip install shot-scraper | Windows: pip install shot-scraper
+OPTION all skills CLI (skills.sh): Kho skill cho mọi agent (marketplace)
+    đã mở trang tìm; đọc mã skill trước khi cài [thử 23/12/2026, số ở cột reason]
+    https://skills.sh | MIT | command | Linux: npx skills add OWNER/REPO | Windows: npx skills add OWNER/REPO
+OPTION all TinyFish MCP: Tìm web và đọc trang (web search, fetch)
+    tìm ra trang đo biến áp của JLM ở kết quả số 1; đọc review và trang JLM đủ, nhưng topic forum chỉ ra 1/12 bài [thử 23/12/2026, số ở cột reason]
+    https://agent.tinyfish.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+OPTION all trafilatura: Lấy phần bài viết, bỏ menu
+    review 4797 ký tự tốt; forum mất nhiều bài (1564 so với 7439) [thử 23/12/2026, số ở cột reason]
+    https://github.com/adbar/trafilatura | Apache-2.0 | python | Linux: pip install trafilatura | Windows: pip install trafilatura
+OPTION S1 pcbparts-mcp: Tra linh kiện và số chân (pinout)
+    NE5532 đúng chân; đèn 0 kết quả; có thể trả nhầm linh kiện mà không báo: luôn đối chiếu datasheet [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/Averyy/pcbparts-mcp | MIT | MCP | Linux: https://pcbparts.dev/mcp | Windows: https://pcbparts.dev/mcp
+OPTION S1 safe-tube-model-fit: Khớp mô hình đèn, dùng để so chéo (tube fit)
+    derk trung vị 1.16 % nhưng tối đa 35.2 %: chỉ so chéo [kit/TOOLS.md]
+    https://github.com/ivanshyu/safe-tube-model-fit | MIT | python | Linux: git clone https://github.com/ivanshyu/safe-tube-model-fit | Windows: git clone https://github.com/ivanshyu/safe-tube-model-fit
+OPTION S1 tube-models (audio-projects): Dữ liệu đo thật của đèn, file .utd (uTracer)
+    không có giấy phép: chỉ đo, không chép số vào repo [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/audio-projects/tube-models | unknown | data | Linux: git clone https://github.com/audio-projects/tube-models | Windows: git clone https://github.com/audio-projects/tube-models
+UNTRIED all Aegis: Bắt agent lấy số gốc và bằng chứng trước khi sửa
+    chưa thử [read only]
+    https://github.com/GanyuanRan/Aegis | MIT | skill | Linux: unknown | Windows: unknown
+UNTRIED all anthropics/skills: Skill pdf, xlsx, skill-creator cho Claude (marketplace)
+    chưa đo cho kit [read only]
+    https://github.com/anthropics/skills | unknown | skill | Linux: /plugin marketplace add anthropics/skills | Windows: /plugin marketplace add anthropics/skills
+UNTRIED all Apify MCP: Đọc trang và PDF lớn
+    đề xuất V4.2 báo: đọc PDF Carnhill 5.4 MB; bên mình chưa kiểm [gears docs/evidence_2026-12-23/checkpoint/proposal/512885c7-gmk_enhancement_proposal_v4_2.md]
+    https://mcp.apify.com | service | MCP | Linux: connector của agent | Windows: connector của agent
+UNTRIED all Brave Search MCP: Tìm web (web search)
+    chưa thử; cần khóa [read only]
+    https://github.com/brave/brave-search-mcp-server | MIT | MCP | Linux: cần khóa | Windows: cần khóa
+UNTRIED all browser-use MCP: Agent điều khiển trình duyệt thật (bấm, gõ, cuộn)
+    chưa thử; dùng khi trang cần thao tác [read only]
+    https://github.com/browser-use/browser-use | MIT | MCP | Linux: pip install browser-use | Windows: pip install browser-use
+UNTRIED all Canny: Chặn agent báo xong khi chưa có bằng chứng
+    chưa thử; cần node 22 [read only]
+    https://github.com/qkal/Canny | MIT | plugin | Linux: unknown | Windows: unknown
+UNTRIED all Claude plugin marketplace: Kho plugin cho Claude Code (marketplace)
+    kho chính thức, có sẵn trong Claude Code [read only]
+    https://github.com/anthropics/claude-plugins-official | Apache-2.0 | plugin | Linux: /plugin install TÊN@claude-plugins-official | Windows: /plugin install TÊN@claude-plugins-official
+UNTRIED all Codex plugin directory: Kho plugin và skill cho Codex (marketplace)
+    chưa thử [read only]
+    https://developers.openai.com/codex/plugins | service | plugin | Linux: codex /plugins | Windows: codex /plugins
+UNTRIED all curl_cffi: Tải trang với vân tay trình duyệt
+    không dùng để vượt trang đã từ chối [read only]
+    https://github.com/lexiforest/curl_cffi | MIT | python | Linux: pip install curl_cffi | Windows: pip install curl_cffi
+UNTRIED all ddgs: Tìm web không cần khóa (web search)
+    thử từ máy đám mây hỏng: 3/3 câu hỏi ra 0 kết quả; máy ở nhà chưa thử [thử 23/12/2026, số ở cột reason]
+    https://github.com/deedy5/ddgs | MIT | python | Linux: pip install ddgs | Windows: pip install ddgs
+UNTRIED all evidence-verify: Soát gói bằng chứng theo SHA-256
+    chưa thử; sha256sum đủ dùng [read only]
+    https://github.com/FiniumAI/evidence-verify | Apache-2.0 | command | Linux: unknown | Windows: unknown
+UNTRIED all Exa MCP: Tìm web theo nghĩa (web search)
+    chưa thử; có hạn mức miễn phí [read only]
+    https://mcp.exa.ai/mcp | service | MCP | Linux: connector của agent | Windows: connector của agent
+UNTRIED all free-search-api: Máy tìm kiếm tự dựng (web search)
+    chưa thử [read only]
+    https://github.com/Ethos6/free-search-api | MIT | python | Linux: unknown | Windows: unknown
+UNTRIED all Gemini CLI extensions: Kho extension cho Gemini CLI (marketplace)
+    chưa thử [read only]
+    https://geminicli.com/extensions/ | service | plugin | Linux: gemini extensions install URL | Windows: gemini extensions install URL
+UNTRIED all Hypothesis: Test ngẫu nhiên cho gmk.py
+    chưa thử [read only]
+    https://github.com/HypothesisWorks/hypothesis | MPL-2.0 | python | Linux: pip install hypothesis | Windows: pip install hypothesis
+UNTRIED all isnad: Chấm nguồn của từng khẳng định của agent
+    chưa thử [read only]
+    https://github.com/alizahidraja/isnad | Apache-2.0 | command | Linux: unknown | Windows: unknown
+UNTRIED all mcp-searxng: Cho agent gọi SearXNG
+    chưa thử; cần SearXNG trước [read only]
+    https://github.com/ihor-sokoliuk/mcp-searxng | MIT | MCP | Linux: npx -y mcp-searxng | Windows: npx -y mcp-searxng
+UNTRIED all mutmut: Cấy lỗi Python xem test có bắt
+    chưa thử [read only]
+    https://github.com/boxed/mutmut | BSD-3-Clause | python | Linux: pip install mutmut | Windows: pip install mutmut
+UNTRIED all nullius: Bắt agent dẫn bằng chứng
+    chưa thử [read only]
+    https://github.com/TejasViswa/nullius | MIT | skill | Linux: unknown | Windows: unknown
+UNTRIED all open-webSearch: Tìm web nhiều máy không cần khóa (web search)
+    chưa thử [read only]
+    https://github.com/Aas-ee/open-webSearch | Apache-2.0 | MCP | Linux: npx open-websearch | Windows: npx open-websearch
+UNTRIED all openai/skills: Skill cho Codex (marketplace)
+    chưa thử [read only]
+    https://github.com/openai/skills | per skill | skill | Linux: npx skills add openai/skills | Windows: npx skills add openai/skills
+UNTRIED all Playwright MCP: Cho agent bất kỳ một trình duyệt tại máy
+    bản Python cùng lõi đã chạy; bản MCP chưa chạy riêng [read only]
+    https://github.com/microsoft/playwright-mcp | Apache-2.0 | MCP | Linux: npx @playwright/mcp@latest | Windows: npx @playwright/mcp@latest
+UNTRIED all Scrapling: Đọc trang, dò lại phần tử khi web đổi
+    cấm dùng chế độ vượt Cloudflare [read only]
+    https://github.com/D4Vinci/Scrapling | BSD-3-Clause | python | Linux: pip install scrapling | Windows: pip install scrapling
+UNTRIED all searxNcrawl: SearXNG và Crawl4AI gộp một server
+    chưa thử [read only]
+    https://github.com/DasDigitaleMomentum/searxNcrawl | MIT | MCP | Linux: unknown | Windows: unknown
+UNTRIED all SearXNG: Máy tìm kiếm tự dựng, không cần khóa (web search)
+    máy thử không có docker chạy; chạy trên máy ở nhà [read only]
+    https://github.com/searxng/searxng | AGPL-3.0 (chỉ chạy, không chép) | command | Linux: docker run -p 8888:8080 searxng/searxng | Windows: docker run -p 8888:8080 searxng/searxng
+UNTRIED all SingleFileZ: Lưu trọn trang thành 1 file
+    chưa thử [read only]
+    https://github.com/gildas-lormeau/SingleFileZ | AGPL-3.0 (chỉ chạy, không chép) | browser extension | Linux: unknown | Windows: unknown
+UNTRIED all superpowers: Skill TDD, debug, lập kế hoạch
+    có trong phiên này; chưa đo lợi ích cho kit [read only]
+    https://github.com/obra/superpowers | MIT | plugin | Linux: /plugin install superpowers@claude-plugins-official | Windows: /plugin install superpowers@claude-plugins-official
+UNTRIED all Tavily MCP: Tìm web (web search)
+    đề xuất V4.2 báo 1000 credit/tháng; chưa thử [read only]
+    https://mcp.tavily.com/mcp/ | service | MCP | Linux: cần khóa | Windows: cần khóa
+UNTRIED all trailofbits skills: Skill soát mã và test
+    chưa thử [read only]
+    https://github.com/trailofbits/skills | CC-BY-SA-4.0 | skill | Linux: /plugin marketplace add trailofbits/skills | Windows: /plugin marketplace add trailofbits/skills
+UNTRIED all wayback-downloader: Tải trang cũ từ Wayback
+    chưa thử; web.archive.org chặn máy đám mây [read only]
+    https://github.com/tigranbs/wayback-downloader | MIT | command | Linux: unknown | Windows: unknown
+UNTRIED all waybackpy: Tìm bản lưu của trang đã mất (Wayback)
+    thử từ máy đám mây hỏng: web.archive.org ngắt kết nối; máy ở nhà chưa thử [thử 23/12/2026, số ở cột reason]
+    https://github.com/akamhy/waybackpy | MIT | python | Linux: pip install waybackpy | Windows: pip install waybackpy
+UNTRIED all webcrawl: Tìm và đọc web tại máy
+    chưa thử; có giả vân tay TLS: không dùng để vượt chặn [read only]
+    https://github.com/brainfish-ai/webcrawl | MIT | command | Linux: npx webcrawl | Windows: npx webcrawl
+UNTRIED all yt-dlp: Lấy phụ đề video đo máy (transcript)
+    thử từ máy đám mây hỏng: YouTube đòi đăng nhập (429); máy ở nhà chưa thử, không dùng cookie [thử 23/12/2026, số ở cột reason]
+    https://github.com/yt-dlp/yt-dlp | Unlicense | python | Linux: pip install yt-dlp | Windows: pip install yt-dlp
+UNTRIED S1 datasheet-cli: Hỏi datasheet bằng LLM
+    cần khóa Gemini [read only]
+    https://github.com/akiselev/datasheet-cli | GPL-3.0 (chỉ chạy, không chép) | command | Linux: unknown | Windows: unknown
+UNTRIED S1 engauge-digitizer: Lấy điểm từ đồ thị, có trục log
+    dự phòng cho WebPlotDigitizer [read only]
+    https://github.com/akhuettel/engauge-digitizer | GPL-2.0 (chỉ chạy, không chép) | desktop | Linux: apt install engauge-digitizer | Windows: github releases
+UNTRIED S1 I-CAN-hack pdf-mcp: Cho agent xem trang PDF dạng ảnh
+    chưa thử [read only]
+    https://github.com/I-CAN-hack/pdf-mcp | MIT | MCP | Linux: unknown | Windows: unknown
+UNTRIED S1 magnet-curve-digitizer: Lấy điểm đường B-H của lõi từ
+    chưa thử; đúng việc biến áp [read only]
+    https://github.com/jw9357250/magnet-curve-digitizer | unknown | python | Linux: unknown | Windows: unknown
+UNTRIED S1 nexar-mcp: Tìm linh kiện qua Octopart
+    cần khóa API [read only]
+    https://github.com/Farad-Labs/nexar-mcp | unknown | MCP | Linux: unknown | Windows: unknown
+UNTRIED S1 partreel: Danh bạ linh kiện KiCad không cần đăng nhập
+    chưa thử [read only]
+    https://github.com/mingyo186/partreel | MIT | service | Linux: unknown | Windows: unknown
+UNTRIED S1 Partuno: Tìm linh kiện và chân (part, pinout)
+    cần khóa API [read only]
+    https://github.com/JPMarhefka/Partuno | Apache-2.0 | MCP | Linux: unknown | Windows: unknown
+UNTRIED S1 plot-digitizer (LouisJoslyn): Agent lấy điểm từ đồ thị
+    chưa thử [read only]
+    https://github.com/LouisJoslyn/plot-digitizer | MIT | MCP | Linux: unknown | Windows: unknown
+UNTRIED S1 pywebplotdigitizer: Đọc file dự án WebPlotDigitizer bằng Python
+    chưa thử [read only]
+    https://github.com/marcocaggioni/pywebplotdigitizer | MIT | python | Linux: unknown | Windows: unknown
+UNTRIED S1 Tube_Sources: Mục lục datasheet và tài liệu đèn, có nguồn
+    chưa thử; đáng mở trước khi tìm datasheet đèn [read only]
+    https://github.com/Muhaarnox/Tube_Sources | unknown | data | Linux: unknown | Windows: unknown
+UNTRIED S1 tubes (dvdfreitag): Datasheet đèn chép lại và dịch tiếng Anh
+    chưa thử [read only]
+    https://github.com/dvdfreitag/tubes | unknown | data | Linux: unknown | Windows: unknown
+NO all abicheck: So ABI
+    không có việc trong kit [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/abicheck/abicheck | Apache-2.0 | command | Linux: unknown | Windows: unknown
+NO all Agent-Cockpit: Theo dõi agent
+    đọc, không cần [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://github.com/chutingyean/Agent-Cockpit | AGPL-3.0 (chỉ chạy, không chép) | desktop | Linux: unknown | Windows: unknown
+NO all Browserbase MCP: Trình duyệt đám mây
+    đọc: kho đã lưu trữ, cần khóa [read only]
+    https://github.com/browserbase/mcp-server-browserbase | Apache-2.0 | MCP | Linux: unknown | Windows: unknown
+NO all csr2-research-toolkit: Sổ bằng chứng
+    sửa kho mà không bị phát hiện [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/King-Jaeyong/csr2-research-toolkit | MIT | skill | Linux: unknown | Windows: unknown
+NO all evidence-ledger (jinxuansama): Sổ bằng chứng
+    tác giả yêu cầu không đưa mã cho Claude [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/jinxuansama/evidence-ledger | MIT | skill | Linux: unknown | Windows: unknown
+NO all factcircuit: Sổ khẳng định và bằng chứng
+    đọc: kit đã có ledger [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://github.com/superwesleyhys-ux/factcircuit | MIT | command | Linux: unknown | Windows: unknown
+NO S1 atomisticskills digitizer: Lấy điểm từ đồ thị
+    sai tối đa 743 % [gears docs/evidence_2026-12-23/bench_report.txt]
+    https://github.com/learningmatter-mit/AtomisticSkills | MIT | skill | Linux: unknown | Windows: unknown
+NO S1 AVT5229-TubeTester_GUI: Khớp mô hình đèn
+    4.80 % trung vị, 176.4 % tối đa [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/Muhaarnox/AVT5229-TubeTester_GUI | MIT | python | Linux: unknown | Windows: unknown
+NO S1 Curve Captor: Khớp Koren từ điểm
+    4.44 % trung vị, 166.9 % tối đa [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://sourceforge.net/projects/curvecaptor/ | GPL (chỉ chạy, không chép) | R | Linux: unknown | Windows: unknown
+NO S1 datasheet2spice: Datasheet thành mô hình SPICE
+    29.07 % / 80.26 % so với 5.22 % / 24.14 % của kit [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/lisiqi1983/datasheet2spice | Apache-2.0 | python | Linux: unknown | Windows: unknown
+NO S1 digitize-plots (quantumbfs): Lấy điểm từ đồ thị
+    trung vị 1.17 %, tối đa 69 %, chỉ ra 1 đường [gears docs/evidence_2026-12-23/bench_report.txt]
+    unknown | MIT | skill | Linux: unknown | Windows: unknown
+NO S1 DocLayout-YOLO: Tìm vùng đồ thị trong trang PDF
+    chưa có nhu cầu [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/opendatalab/DocLayout-YOLO | AGPL-3.0 (chỉ chạy, không chép) | python | Linux: unknown | Windows: unknown
+NO S1 docling: PDF scan thành chữ/bảng
+    chậm trên CPU, pdftotext đủ; chỉ xét lại khi datasheet là ảnh scan [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/docling-project/docling | MIT | python | Linux: pip install docling | Windows: pip install docling
+NO S1 Electrona_uTracer: Khớp đèn từ uTracer
+    đọc: không giấy phép [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/rrMacKinnon/Electrona_uTracer | unknown | python | Linux: unknown | Windows: unknown
+NO S1 extract-diode-parameters: Khớp diode từ I-V
+    đọc: kit đã có fit diode [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/mattwachter/extract-diode-parameters | MIT | python | Linux: unknown | Windows: unknown
+NO S1 ExtractModel (Reefman): Khớp mô hình đèn
+    chưa chạy: chỉ có bản Windows đóng nguồn [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://www.dos4ever.com/uTracer3/uTracer3_pag14.html | freeware | desktop | Linux: unknown | Windows: unknown
+NO S1 kicad-happy: Tải datasheet từ LCSC và soát KiCad
+    0/8 datasheet tải được [gears docs/evidence_2026-12-23/reuse_report.txt]
+    https://github.com/aklofas/kicad-happy | MIT | skill | Linux: unknown | Windows: unknown
+NO S1 marker: PDF scan thành markdown
+    chưa có nhu cầu, cần model nặng [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/datalab-to/marker | Apache-2.0 | python | Linux: pip install marker-pdf | Windows: pip install marker-pdf
+NO S1 MinerU: PDF scan thành markdown
+    chưa có nhu cầu, cần model nặng [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/opendatalab/MinerU | Apache-2.0 + extra terms | python | Linux: pip install mineru | Windows: pip install mineru
+NO S1 mosfet-spice-extraction: Trích tham số MOSFET
+    đọc: chỉ mượn ý cách kiểm [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/ilo-love7/mosfet-spice-extraction | MIT | python | Linux: unknown | Windows: unknown
+NO S1 OpenDigitizer: Lấy điểm từ đồ thị
+    dự phòng của WebPlotDigitizer, chưa chạy [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/bankh/OpenDigitizer | AGPL-3.0 (chỉ chạy, không chép) | desktop | Linux: unknown | Windows: unknown
+NO S1 pcb-schematic-parser: Đọc ảnh sơ đồ mạch
+    không ra netlist đúng [gears docs/evidence_2026-12-23/reuse_plan.txt]
+    https://github.com/zc-cc1/pcb-schematic-parser | MIT | python | Linux: unknown | Windows: unknown
+NO S1 pdf-mcp: Đọc đồ thị PDF
+    bản 3.10.0 từ chối trục của đồ thị datasheet [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://pypi.org/project/pdf-mcp/ | unknown | MCP | Linux: unknown | Windows: unknown
+NO S1 pdf2plot: Lấy đường cong vector trong PDF ra CSV
+    đọc: chỉ đọc trang đầu của PDF, không có mốc kiểm trục, cần PyMuPDF [read only]
+    https://github.com/adamkucharski/pdf2plot | MIT (cần PyMuPDF, AGPL) | python | Linux: git clone https://github.com/adamkucharski/pdf2plot | Windows: git clone https://github.com/adamkucharski/pdf2plot
+NO S1 pdfgraph2csv: Lấy điểm đánh dấu (marker) vector trong PDF ra CSV
+    đọc: README ghi đồ thị đường không có marker thì không ra điểm nào [read only]
+    https://github.com/Derek-Jones/pdfgraph2csv | MIT | python | Linux: git clone https://github.com/Derek-Jones/pdfgraph2csv | Windows: git clone https://github.com/Derek-Jones/pdfgraph2csv
+NO S1 PlotDigitizer (dilawar): Lấy điểm từ đồ thị
+    đọc: không có trục log [read only]
+    https://github.com/dilawar/PlotDigitizer | GPL-3.0 (chỉ chạy, không chép) | python | Linux: pip install plotdigitizer | Windows: pip install plotdigitizer
+NO S1 plottracer: Lấy điểm từ đồ thị
+    dự phòng của WebPlotDigitizer, chưa chạy [gears docs/evidence_2026-12-23/checkpoint/proposal/proposal_items.tsv]
+    https://github.com/katalystnord/plottracer | AGPL-3.0 (chỉ chạy, không chép) | desktop | Linux: unknown | Windows: unknown
+NO S1 scientific-plot-digitizer: Lấy điểm từ đồ thị
+    33.6 % trung vị, 743 % tối đa [gears docs/evidence_2026-12-23/bench_report.txt]
+    https://github.com/huangjn58/scientific-plot-digitizer | MIT | skill | Linux: unknown | Windows: unknown
+NO S1 sheetsdata-mcp: Đọc datasheet qua dịch vụ
+    25 lần/tháng miễn phí, chỉ là proxy [gears docs/evidence_2026-12-23/checkpoint/replace/coverage.tsv]
+    https://pypi.org/project/sheetsdata-mcp/ | MIT | MCP | Linux: unknown | Windows: unknown
+NO S1 thu-digitizer: Lấy điểm từ đồ thị
+    8.95 % trung vị, 695 % tối đa [gears docs/evidence_2026-12-23/bench_report.txt]
+    https://github.com/Rimagination/thu-digitizer | MIT | skill | Linux: unknown | Windows: unknown
+NO S1 tracesmith: Lấy điểm từ đồ thị
+    dự phòng của WebPlotDigitizer, chưa chạy [read only]
+    https://github.com/will21133/tracesmith | GPL-3.0 (chỉ chạy, không chép) | desktop | Linux: unknown | Windows: unknown
+NO S1 tube-amp-cad: Khớp mô hình đèn
+    9.84 % trung vị, 175.5 % tối đa [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/kothf/tube-amp-cad | MIT | python | Linux: unknown | Windows: unknown
+NO S1 Tube-curve-fitting Koren: Khớp Koren triode
+    12.93 % trung vị, 625 % tối đa [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/Gleb-Zaslavsky/Tube-curve-fitting-by-Koren-triode-model | MIT | python | Linux: unknown | Windows: unknown
+NO S1 unplot: Lấy đường cong vector trong PDF (thư viện)
+    đọc: README ghi chưa có trục log [read only]
+    https://pypi.org/project/unplot/ | MIT | python | Linux: pip install unplot | Windows: pip install unplot
+NO S1 UnPlotter: Lấy đường cong vector trong PDF ra CSV
+    đọc: chỉ chạy trong trình duyệt, người bấm chuột [read only]
+    https://github.com/ramcdona/unplotter | MIT | browser | Linux: git clone https://github.com/ramcdona/unplotter | Windows: git clone https://github.com/ramcdona/unplotter
+NO S1 valveforge: Khớp mô hình đèn
+    đọc, không chạy [gears docs/evidence_2026-12-23/checkpoint/replace/report.md]
+    https://github.com/avabag01-ai/valveforge | BSD-3-Clause | python | Linux: unknown | Windows: unknown
+rc=0

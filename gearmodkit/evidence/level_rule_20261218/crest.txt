@@ -1,0 +1,4 @@
+Hungarian_Da.wav peak 0.8 rms re peak -20.6 max400ms -13.2 p50 -20.6 | |x| 99% -10.3 99.9% -6.3  time above -6dB 0.085% above -12: 2.27%
+Kevin_MacLeo.wav peak 0.0 rms re peak -16.4 max400ms -12.0 p50 -16.7 | |x| 99% -6.3 99.9% -3.8  time above -6dB 0.845% above -12: 10.06%
+admiralbob77.wav peak -5.2 rms re peak -19.0 max400ms -14.7 p50 -19.6 | |x| 99% -7.9 99.9% -4.5  time above -6dB 0.363% above -12: 4.77%
+sorohanro___.wav peak -0.3 rms re peak -19.0 max400ms -13.9 p50 -23.4 | |x| 99% -5.5 99.9% -1.7  time above -6dB 1.225% above -12: 4.82%

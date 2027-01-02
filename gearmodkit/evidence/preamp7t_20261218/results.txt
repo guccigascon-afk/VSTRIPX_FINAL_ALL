@@ -1,0 +1,23 @@
+# 18/12 preamp 7T, bang 2 truc N=512 (k=2, r=3), 1 nhan VM, mono. Muc dBu o 1 V/FS: +5.2 dBu = +6 dBFS dinh, +8.2 = +9 dBFS. NMR > 0 dB = nghe ra; khung = 43 ms.
+# 22 tin hieu: 8 attack.py + sine 20/30/41/55/80/120/20+hf/5k/15k + bass burst + 5 MUSIC. Train: 5 MUSIC+SINES+LF22/45/70 o -20,-4,+6.7,+9.7 dBu, do dai theo fs (tab_bass.py).
+# DOI CHUNG: bang trong repo (tab.py, khong train tram) o +5.2 dBu 96k: bass+snare NMR +21, khung +25, sine 15k +35 (FAIL). Train them LF22/45/70 + dinh +9.7: xem duoi.
+## fs 88200 | preamp | ns moi 90.9963 101.055 ty so 1.11 | Newton 595..10417 | cot3 4097.0
+   -4.0 dBu: NMR xau nhat -105 (sine 20) | khung xau nhat -103 (bass+snare) | null te nhat -149 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    5.2 dBu: NMR xau nhat -11 (sine 20) | khung xau nhat -6 (sine 15k) | null te nhat -61 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    8.2 dBu: NMR xau nhat +25 (sine 15k) | khung xau nhat +32 (sine 15k) | null te nhat -25 | so tin hieu NMR>0: 1, khung>0: 1 / 22
+## fs 96000 | preamp | ns moi 93.3957 133.379 ty so 1.43 | Newton 586..10417 | cot3 4173.0
+   -4.0 dBu: NMR xau nhat -106 (sine 20) | khung xau nhat -96 (bass+snare) | null te nhat -147 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    5.2 dBu: NMR xau nhat -15 (sine 20) | khung xau nhat -7 (bass+snare) | null te nhat -68 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    8.2 dBu: NMR xau nhat -2 (sine 15k) | khung xau nhat +8 (sine 15k) | null te nhat -44 | so tin hieu NMR>0: 0, khung>0: 1 / 22
+## fs 176400 | preamp | ns moi 93.0814 184.678 ty so 1.98 | Newton 605..10417 | cot3 1.0
+   -4.0 dBu: NMR xau nhat -108 (sine 20) | khung xau nhat -96 (bass+snare) | null te nhat -139 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    5.2 dBu: NMR xau nhat -12 (sine 20) | khung xau nhat -11 (sine 20) | null te nhat -71 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    8.2 dBu: NMR xau nhat -15 (bass+snare) | khung xau nhat -8 (bass+snare) | null te nhat -67 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+## fs 192000 | preamp | ns moi 93.8372 179.709 ty so 1.92 | Newton 603..10417 | cot3 1.0
+   -4.0 dBu: NMR xau nhat -113 (sine 20) | khung xau nhat -92 (bass+snare) | null te nhat -140 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    5.2 dBu: NMR xau nhat -17 (sine 20) | khung xau nhat -13 (sine 20) | null te nhat -75 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    8.2 dBu: NMR xau nhat -14 (bass+snare) | khung xau nhat -1 (bass+snare) | null te nhat -64 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+## fs 384000 | preamp | ns moi 93.1264 110.791 ty so 1.19 | Newton 590..7261 | cot3 23.0
+   -4.0 dBu: NMR xau nhat -92 (bass+snare) | khung xau nhat -91 (bass+snare) | null te nhat -121 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    5.2 dBu: NMR xau nhat -18 (sine 20) | khung xau nhat -13 (sine 20) | null te nhat -77 | so tin hieu NMR>0: 0, khung>0: 0 / 22
+    8.2 dBu: NMR xau nhat -21 (bass+snare) | khung xau nhat -13 (bass+snare) | null te nhat -56 | so tin hieu NMR>0: 0, khung>0: 0 / 22

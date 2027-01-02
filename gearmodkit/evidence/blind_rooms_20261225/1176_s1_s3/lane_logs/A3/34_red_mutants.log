@@ -1,0 +1,26 @@
+# 2026-12-25T09:30:09Z cwd=/home/claude/lanes/A3 HEAD=9d53052 dirty=2
+$ bash /home/claude/lanes/log_A3/mutate_sch_read.sh
+== crossing always joined: rc=1 RED
+  FAIL a crossing without a dot: not joined, counted :: (0, [['C1.1', 'R1.2', 'U1.3'], ['C1.2', 'D1.K', 'Q1.E', 'R3.2'], ['D1.A', 'Q1.C', 'R3.1'], ['Q
+  FAIL crossing on a page without any dot: rc 1, place named :: 
+== pieces that end on a crossing are joined: rc=1 RED
+  FAIL crossing: the same, drawn in pieces that end on the crossing :: (0, [['C1.1', 'R1.2', 'U1.3'], ['C1.2', 'D1.K', 'Q1.E', 'R3.2', 'R4.1', 'R5.2']
+== dots ignored: rc=1 RED
+  FAIL crossing: with a dot it is one net :: (0, [['C1.1', 'R1.2', 'U1.3'], ['C1.2', 'D1.K', 'Q1.E', 'R3.2', 'R4.1', 'R5.2'], ['D1.A', 'Q1.C', 'R3.1']
+== no-dot page accepted: rc=1 RED
+  FAIL crossing on a page without any dot: rc 1, place named :: NOTE page 1: 2 crossing(s) without a dot, and no dot on the page: joined or not? 1:350
+== pin without number accepted: rc=1 RED
+  FAIL a pin without a number: rc 1, U1a named, draft row with places :: ('\nPASS sch_read | 7 parts (0 by eye), 6 nets -> e.net\n', '')
+  FAIL   the completed row settles it :: (0, [['C1.1', 'R1.2', 'U1.0'], ['C1.2', 'D1.K', 'Q1.E', 'R3.2'], ['D1.A', 'Q1.C', 'R3.1'], ['Q1.B', 'R2.2'], 
+== line through plates ignored: rc=1 RED
+  FAIL a line through both plates of C1: rc 1, a cut row :: ('EYE C1: both pins on one net\nFAIL sch_read | 7 parts (0 by eye), 5 nets -> g.net | 1 po
+  FAIL   the cut row settles it :: (1, [['C1.1', 'C1.2', 'D1.K', 'Q1.E', 'R1.2', 'R3.2', 'U1.3'], ['D1.A', 'Q1.C', 'R3.1'], ['Q1.B', 'R2.2'], ['R1.1']
+== symbol without ref dropped: rc=1 RED
+  FAIL a symbol without a ref, a ref that is not drawn: rc 1, both named :: EYE in the BOM, not found on these pages: R1
+== missing BOM refs not said: rc=1 RED
+  FAIL a symbol without a ref, a ref that is not drawn: rc 1, both named :: EYE R symbol at 1:107.2,100.0 has no ref beside it
+== net name accepted as a place: rc=0 SURVIVES
+== place without wire accepted: rc=1 RED
+  FAIL eye row refused: a place without a wire :: (0, '\nPASS sch_read | 8 parts (1 by eye), 6 nets -> i.net\n')
+== scan accepted: rc=0 SURVIVES
+rc=0

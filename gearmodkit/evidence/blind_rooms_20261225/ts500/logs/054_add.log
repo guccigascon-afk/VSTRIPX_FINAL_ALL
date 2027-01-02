@@ -1,0 +1,3 @@
+../gmk sources add ss_forum196 sources/ev/S003.txt --page 1 --note forum topic 196 (JPK, maker): DC on TP1..TP5, TP7, U2-1, U11-1 no more than a few millivolts --root .
+added ss_forum196 (file, sha=f4c691be) -> ./sources/manifest.tsv
+rc=0

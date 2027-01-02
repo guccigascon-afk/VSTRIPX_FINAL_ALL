@@ -6,6 +6,7 @@ inline constexpr int kParamCount=8;
 inline constexpr const char* kId[]={"drive","output","mix","threshold","ratio","attack","release","knee"};
 inline constexpr const char* kName[]={"Drive dB","Output dB","Mix","Threshold dB","Ratio","Attack ms","Release ms","Knee dB"};
 inline constexpr float kMin[]={-24,-48,0,-60,1,.1f,5,0},kMax[]={24,24,1,0,20,200,3000,24},kDefault[]={0,0,1,-18,4,10,100,6},kStep[]={.1f,.1f,.001f,.1f,.01f,.1f,1,.1f};
+inline constexpr float kSkew[]={1,1,1,1,1,1,1,1};   // host knob travel only (log/antilog pots); the parameter value is unchanged
 
 static_assert(kParamCount>0 && kParamCount<=64,"Use 1..64 parameters");
 static_assert(std::size(kId)==kParamCount && std::size(kName)==kParamCount && std::size(kMin)==kParamCount && std::size(kMax)==kParamCount && std::size(kDefault)==kParamCount && std::size(kStep)==kParamCount,"Parameter arrays must have identical lengths");

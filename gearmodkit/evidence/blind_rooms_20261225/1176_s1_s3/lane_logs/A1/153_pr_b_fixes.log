@@ -1,0 +1,76 @@
+$ timeout 200 python3 -I gearmodkit/kit/tests/test_pr_b_fixes.py gearmodkit/kit/tools/gmk.py
+HEAD 41bf7f2 dirty: 
+....../home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:123: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_py9uks6_/DECISIONS.md' mode='w' encoding='utf-8'>
+  open(os.path.join(self.td, 'DECISIONS.md'), 'w', encoding='utf-8').write(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:123: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_v3n1fhfk/DECISIONS.md' mode='w' encoding='utf-8'>
+  open(os.path.join(self.td, 'DECISIONS.md'), 'w', encoding='utf-8').write(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:123: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_v_a969k6/DECISIONS.md' mode='w' encoding='utf-8'>
+  open(os.path.join(self.td, 'DECISIONS.md'), 'w', encoding='utf-8').write(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:170: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_v_a969k6/netlist/R1.net' mode='w' encoding='utf-8'>
+  open(os.path.join(self.td, 'netlist', name + '.net'), 'w', encoding='utf-8').write(net % val)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:170: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_v_a969k6/netlist/R2.net' mode='w' encoding='utf-8'>
+  open(os.path.join(self.td, 'netlist', name + '.net'), 'w', encoding='utf-8').write(net % val)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:173: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gmk_prb_lk_v_a969k6/DECISIONS.md' mode='r' encoding='utf-8'>
+  rows = [l for l in open(os.path.join(self.td, 'DECISIONS.md'), encoding='utf-8') if 'R1' in l and '12k' in l]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....../home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:299: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpaf4oo598/test_slow.py' mode='w' encoding='utf-8'>
+  open(os.path.join(td, f), 'w', encoding='utf-8').write(body)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:299: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpaf4oo598/test_ok.py' mode='w' encoding='utf-8'>
+  open(os.path.join(td, f), 'w', encoding='utf-8').write(body)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:538: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/ev/S001.txt' mode='w' encoding='utf8'>
+  open(dst, 'w', encoding='utf8', newline='\n').write(head + '# ---\n' + body)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:372: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/search_log.tsv' mode='w' encoding='utf8'>
+  open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:629: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/ev/S001.txt' mode='r' encoding='utf8'>
+  fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:630: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/ev/S001.txt' mode='w' encoding='utf8'>
+  raw = raw.replace('# ---\n', f'# quote: {qt}\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:631: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/search_log.tsv' mode='r' encoding='utf8'>
+  lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:634: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/search_log.tsv' mode='w' encoding='utf8'>
+  open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:187: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpujytv70_/sources/ev/S001.txt' mode='r' encoding='utf-8'>
+  return seen, open(os.path.join(ev, fn), encoding='utf-8').read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..../home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:538: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/ev/S001.txt' mode='w' encoding='utf8'>
+  open(dst, 'w', encoding='utf8', newline='\n').write(head + '# ---\n' + body)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:372: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/search_log.tsv' mode='w' encoding='utf8'>
+  open(lp, 'w', encoding='utf8').write('\n'.join(lines) + '\n'); return sid
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:629: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/ev/S001.txt' mode='r' encoding='utf8'>
+  fp = os.path.join(root, 'sources', 'ev', f'{sid}.txt'); raw = open(fp, encoding='utf8').read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:630: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/ev/S001.txt' mode='w' encoding='utf8'>
+  raw = raw.replace('# ---\n', f'# quote: {qt}\n# ---\n', 1); open(fp, 'w', encoding='utf8', newline='\n').write(raw)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:631: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/search_log.tsv' mode='r' encoding='utf8'>
+  lp = os.path.join(root, 'sources', 'search_log.tsv'); L = open(lp, encoding='utf8').read().splitlines()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tools/gmk/sources.py:634: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/search_log.tsv' mode='w' encoding='utf8'>
+  open(lp, 'w', encoding='utf8').write('\n'.join(L) + '\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/lanes/A1/gearmodkit/kit/tests/test_pr_b_fixes.py:187: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpkgzdj480/sources/ev/S001.txt' mode='r' encoding='utf-8'>
+  return seen, open(os.path.join(ev, fn), encoding='utf-8').read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.
+----------------------------------------------------------------------
+Ran 21 tests in 6.847s
+
+OK
+logged S001 [web] https://example.com/p OPENED FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=ceaaf92ae4ae
+logged S001 [web] https://example.com/p OPENED FOUND tool=kit-fetch evidence=sources/ev/S001.txt sha=ddeab9e80b16
+rc=0

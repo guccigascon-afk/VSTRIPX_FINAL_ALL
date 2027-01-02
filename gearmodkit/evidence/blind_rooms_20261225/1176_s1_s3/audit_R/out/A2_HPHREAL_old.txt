@@ -1,0 +1,7 @@
+old no first run           rerun rc=0 RELEASE rc=0 
+  first run rc 1 | FAIL heap calls inside process() were not counted (Linux and gcc needed) / => FAIL (1)
+old heap not counted       rerun rc=0 RELEASE rc=0 
+  first run rc 1 | FAIL holds 0 whole hph report(s), expected 1 / => FAIL (3)
+old timed out              rerun rc=0 RELEASE rc=0 
+  first run rc 1 | FAIL holds 1 whole hph report(s), expected 1 / => FAIL (1)
+old cut output             rerun rc=0 RELEASE rc=0 
