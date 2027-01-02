@@ -518,6 +518,8 @@ public:
     }
 
     double processFullNewton(double u) noexcept {
+        if (!c) { ++fails; return 0.0; }
+        if (!(std::fabs(u) < kMaxIn)) { refuse(); return 0.0; }
         { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
 #ifdef GMK_VEC_NEWTON
         if (vec.on && !hasEc && ns < 32) return vecProcess(u);
@@ -801,12 +803,12 @@ private:
         curOk = false;
         bool ok = true;
         const int nUndamped = refusedRun > 0 ? 8 : 32;
-        const int nDamped = refusedRun >= 2 ? 0 : (refusedRun > 0 ? 8 : 40);
+        const int nDamped = refusedRun >= 4 ? 8 : (refusedRun > 0 ? 16 : 40);
         if (!newton(pin.data(), nUndamped, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
-            const bool rescued = (nDamped > 0 && newton(pin.data(), nDamped, GMK_DK_NEWTON_TOL, true)) || (refusedRun == 0 && sourceStep());
+            const bool rescued = newton(pin.data(), nDamped, GMK_DK_NEWTON_TOL, true) || (refusedRun == 0 && sourceStep());
             if (!rescued) {
-                if (nDamped == 0) ++samples; else --fails;
+                --fails;
                 v = vprev; curOk = false; ok = false;
             }
         }
