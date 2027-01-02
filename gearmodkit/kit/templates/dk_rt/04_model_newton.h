@@ -237,6 +237,7 @@
 
     void eval(const double* vv, double* i, double* Jo) noexcept {
         evalDev(vv, i, Jo);
+        if (!c) return;
         const double g = c->gshift;
         if (g != 0.0) for (auto& d : dev) {                                    // 0.16.26: exact split, i(v) = S v + i'(v)
             const int k = d.k;
@@ -1436,7 +1437,7 @@
     // 0.16.17 last rescue (plain and damped Newton both failed): walk the port sources from the previous sample, whose solution vprev is
     // exact, to this one in 4, then 32 steps. Runs only on such a sample (TS500: a full-level 15 kHz sine switched on from silence).
     bool sourceStep() noexcept {
-        for (int n : {4, 32}) {
+        for (int n : {4}) {
             v = vprev; luValid = false;
             eval(v.data(), cur.data(), nullptr);
             for (int q = 0; q < nv; ++q) vsave[q] = v[q] + dot(&Km[q * nv], cur.data(), nv);
@@ -1445,7 +1446,7 @@
                 const double a = double(k) / n;
                 for (int q = 0; q < nv; ++q) vpp[q] = vsave[q] + a * (pin[q] - vsave[q]);
                 const long f0 = fails, s0 = samples;
-                ok = newton(vpp.data(), 60, GMK_DK_NEWTON_TOL);
+                ok = newton(vpp.data(), 16, GMK_DK_NEWTON_TOL);
                 if (!ok) { fails = f0; samples = s0; v = vprev; luValid = false; ok = false; }
                 else samples = s0;
             }

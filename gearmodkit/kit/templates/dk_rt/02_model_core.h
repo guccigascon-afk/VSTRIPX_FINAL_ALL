@@ -39,25 +39,40 @@ public:
     }
 
     void prepare(const Config& cfg, double sampleRate, const double* potx) {
+        if (!(sampleRate > 0.0) || !std::isfinite(sampleRate)) sampleRate = 48000.0;
         if (c == &cfg && std::fabs(fs - sampleRate) < 1e-9 && dcok && tblShare == tblShareBound &&
             (!cfg.stages.empty() ? (hasChain && subStages.size() == cfg.stages.size()) : !hasChain)) {
             if (cfg.npotgroups > 0) {
-                const double* px = potx ? potx : cfg.pot0.data();
+                const bool hasPot0 = int(cfg.pot0.size()) >= cfg.npotgroups;
+                const double* px = potx ? potx : (hasPot0 ? cfg.pot0.data() : nullptr);
+                auto potAt = [&](int g) noexcept -> double {
+                    const double raw = potx ? potx[g] : (size_t(g) < cfg.pot0.size() ? cfg.pot0[size_t(g)] : 0.5);
+                    return std::isfinite(raw) ? std::min(std::max(raw, 0.0), 1.0) : 0.5;
+                };
                 bool potDiff = dcStale;
                 if (!potDiff) {
                     if (hasChain) {
                         for (const auto& st : subStages)
                             if (st.c && st.c->npotgroups > 0) {
                                 for (int g = 0; g < st.c->npotgroups; ++g)
-                                    if (g < int(st.pot.size()) && std::fabs(st.pot[size_t(g)] - px[g]) > 1e-12) { potDiff = true; break; }
+                                    if (g < int(st.pot.size()) && std::fabs(st.pot[size_t(g)] - potAt(g)) > 1e-12) { potDiff = true; break; }
                                 if (potDiff) break;
                             }
                     } else if (int(pot.size()) >= cfg.npotgroups) {
                         for (int g = 0; g < cfg.npotgroups; ++g)
-                            if (std::fabs(pot[size_t(g)] - px[g]) > 1e-12) { potDiff = true; break; }
+                            if (std::fabs(pot[size_t(g)] - potAt(g)) > 1e-12) { potDiff = true; break; }
                     }
                 }
-                if (potDiff) { setPots(px, true); recomputeDC(); }
+                if (potDiff) {
+                    if (px) {
+                        setPots(px, true);
+                    } else {
+                        std::vector<double> pdef(size_t(cfg.npotgroups));
+                        for (int g = 0; g < cfg.npotgroups; ++g) pdef[size_t(g)] = potAt(g);
+                        setPots(pdef.data(), true);
+                    }
+                    recomputeDC();
+                }
             }
             resetStatesToDC();
             fails = 0; maxit = 0; samples = 0; iters = 0;
@@ -200,7 +215,7 @@ public:
         prepareGainAt();
 #endif
         pot.assign(std::max(cfg.npotgroups, 1), 0.5);
-        for (int g = 0; g < cfg.npotgroups; ++g) pot[g] = potx ? potx[g] : (size_t(g) < cfg.pot0.size() ? cfg.pot0[g] : 0.5);
+        for (int g = 0; g < cfg.npotgroups; ++g) { const double raw = potx ? potx[g] : (size_t(g) < cfg.pot0.size() ? cfg.pot0[g] : 0.5); pot[g] = std::isfinite(raw) ? std::min(std::max(raw, 0.0), 1.0) : 0.5; }
         fs = sampleRate;
         smwReserve();
         dcok = dc();
@@ -256,6 +271,7 @@ public:
     // Off-thread only: full DC operating-point re-solve (e.g. after moving a DC bias pot during prepare).
     bool recomputeDC() {
         if (hasChain) { bool ok = true; for (auto& st : subStages) { ok &= st.recomputeDC(); dcCalls += 1; } dcok = ok; dcStale = false; return ok; }
+        if (!c) { dcok = false; dcStale = false; return false; }
         dcok = dc();
 #if GMK_PORT_BLOCKS_ON
         blkLive = false;
@@ -268,25 +284,37 @@ public:
 
     // Strictly RT-safe pot update: noexcept, 0 allocs, never falls back to full M x M LU rebuild().
     void setPotsRt(const double* potx) noexcept {
+        if (!potx) return;
         if (hasChain) {
             for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPotsRt(potx);
             dcStale = true;
             return;
         }
+        if (!c) return;
         if (npe > kMaxSmwPots || c->npotgroups > kMaxSmwPots) { ++fails; return; }
+        double potSan[kMaxSmwPots];
+        const int ngSave = std::min(c->npotgroups, kMaxSmwPots);
+        for (int g = 0; g < ngSave; ++g) {
+            const double raw = potx[g];
+            if (!std::isfinite(raw)) {
+                ++fails;
+                potSan[g] = pot[size_t(g)];
+            } else {
+                potSan[g] = std::min(std::max(raw, 0.0), 1.0);
+            }
+        }
         if (potx != pot.data()) {
             bool anyChanged = false;
             for (const auto& p : c->pots) {
-                if (p.group >= 0 && p.group < c->npotgroups && std::fabs(potx[p.group] - pot[size_t(p.group)]) > 1e-12) {
+                if (p.group >= 0 && p.group < ngSave && std::fabs(potSan[p.group] - pot[size_t(p.group)]) > 1e-12) {
                     anyChanged = true; break;
                 }
             }
             if (!anyChanged) return;
         }
         double potPrev[kMaxSmwPots];
-        const int ngSave = std::min(c->npotgroups, kMaxSmwPots);
         for (int g = 0; g < ngSave; ++g) potPrev[g] = pot[size_t(g)];
-        for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
+        for (int g = 0; g < ngSave; ++g) pot[size_t(g)] = potSan[g];
         bool ok = false;
         if (nAnchors > 0) {
             int best = 0; double bestDist = 1e30;
@@ -311,13 +339,19 @@ public:
     // Pot change: uses SMW low-rank update (0 allocs, 0 full M x M LU) when an anchor covers potx.
     // Pass allowRebuild=false on the audio thread to forbid full M x M LU fallback.
     void setPots(const double* potx, bool allowRebuild = true) {
+        if (!potx) return;
         if (!allowRebuild) { setPotsRt(potx); return; }
         if (hasChain) {
             for (auto& st : subStages) if (st.c && st.c->npotgroups > 0) st.setPots(potx, allowRebuild);
             dcStale = true;
             return;
         }
-        for (int g = 0; g < c->npotgroups; ++g) pot[size_t(g)] = potx[g];
+        if (!c) return;
+        for (int g = 0; g < c->npotgroups; ++g) {
+            const double raw = potx[g];
+            if (!std::isfinite(raw)) { ++fails; continue; }
+            pot[size_t(g)] = std::min(std::max(raw, 0.0), 1.0);
+        }
         bool ok = false;
         if (!hasEc && nAnchors > 0) {
             int best = 0; double bestDist = 1e30;
@@ -343,6 +377,7 @@ public:
 
     double gainAt(double f) {
         if (hasChain) { double g = 1.0; for (auto& st : subStages) g *= st.gainAt(f); return g; }
+        if (!c || !(fs > 0.0) || !std::isfinite(fs) || !std::isfinite(f)) return 0.0;
         if (!gainAtReady) prepareGainAt();
         evalDc(vdc.data(), cur.data(), Ji.data());
         const int n = nv;
@@ -483,6 +518,8 @@ public:
     }
 
     double processFullNewton(double u) noexcept {
+        if (!c) { ++fails; return 0.0; }
+        if (!(std::fabs(u) < kMaxIn)) { refuse(); return 0.0; }
         { double yl, yr; if (!hasEc && tkp.on && tubeStep(*this, u, u, yl, yr)) return yl; }
 #ifdef GMK_VEC_NEWTON
         if (vec.on && !hasEc && ns < 32) return vecProcess(u);
@@ -765,10 +802,14 @@ private:
         limit(vn.data(), v.data()); std::swap(v, vn);
         curOk = false;
         bool ok = true;
-        if (!newton(pin.data(), 100, GMK_DK_NEWTON_TOL, false, kStepTol)) {
+        const int nUndamped = refusedRun > 0 ? 8 : 32;
+        const int nDamped = refusedRun >= 4 ? 8 : (refusedRun > 0 ? 16 : 40);
+        if (!newton(pin.data(), nUndamped, GMK_DK_NEWTON_TOL, false, kStepTol)) {
             v = vprev; luValid = false; --fails; --samples;
-            if (!newton(pin.data(), 200, GMK_DK_NEWTON_TOL, true) && !sourceStep()) {
-                v = vprev; curOk = false; --fails; ok = false;
+            const bool rescued = newton(pin.data(), nDamped, GMK_DK_NEWTON_TOL, true) || (refusedRun == 0 && sourceStep());
+            if (!rescued) {
+                --fails;
+                v = vprev; curOk = false; ok = false;
             }
         }
         {

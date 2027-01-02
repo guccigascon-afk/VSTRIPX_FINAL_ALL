@@ -372,8 +372,10 @@ struct CompModel {{
         fade_ = 1.0; prevCfg_ = cfg_; wantCfg_ = cfg_;
         tick_ = 0; grTick_ = 0; potsMoving_ = false; primed_ = false; restGainDirty_ = false; phase = 0;
         pots_ = potTarget_;
+        for (auto& s : st_) s.reset();
+{sc_reset}        if (lastOsRate_ <= 0.0) return;
         applyPots();
-{sc_reset}        for (size_t c = 0; c < dk_.size(); ++c) {{
+        for (size_t c = 0; c < dk_.size(); ++c) {{
             auto& ch = dk_[c];
             for (int k = 0; k < {ns_}::nConfigs; ++k) {{
                 auto& m = ch[size_t(k)];
@@ -383,7 +385,6 @@ struct CompModel {{
                 if (c == 0 && stale && gainAtReady_) refreshRestGain_(k, false);
             }}
         }}
-        for (auto& s : st_) s.reset();
         restGainOk = restGainCacheOk_[size_t(cfg_)];
         restGainDb = restGainCache_[size_t(cfg_)];
     }}
@@ -391,6 +392,7 @@ struct CompModel {{
     void setPot(int group, double val01) noexcept {{
         if (group < 0 || group >= {ns_}::nPotGroups) return;
         pots_[size_t(group)] = potTarget_[size_t(group)] = std::isfinite(val01) ? std::clamp(val01, 0.0, 1.0) : 0.5;
+        if (lastOsRate_ <= 0.0) return;
         applyPots();
         refreshRestGain_(cfg_, true);
         restGainDirty_ = !gainAtReady_;
@@ -402,6 +404,14 @@ struct CompModel {{
         t.releaseMs = safe(in.releaseMs, 5, 3000, 100);
         t.kneeDb = safe(in.kneeDb, 0, 24, 6);
         wantCfg_ = std::clamp(in.config, 0, {ns_}::nConfigs - 1);
+        if (lastOsRate_ <= 0.0) {{
+            cfg_ = prevCfg_ = wantCfg_;
+            if (in.usePots) {{
+                for (int g = 0; g < {ns_}::nPotGroups; ++g)
+                    pots_[size_t(g)] = potTarget_[size_t(g)] = safe(in.pot[size_t(g)], 0.0f, 1.0f, 0.5f);
+            }}
+            return;
+        }}
         if (wantCfg_ != cfg_ && fade_ >= 1.0) {{
             prevCfg_ = cfg_; cfg_ = wantCfg_;
             for (auto& ch : dk_) enterConfig(ch[size_t(cfg_)]);
@@ -431,6 +441,10 @@ struct CompModel {{
     }}
     double grDb() const noexcept {{ return lastGrDb; }}
     void processFrame(const float* input, const float* {sc_param}, float* output, int channels) noexcept {{
+        if (lastOsRate_ <= 0.0) {{
+            for (int c = 0; c < channels; ++c) output[c] = 0.0f;
+            return;
+        }}
         const int n = std::min(channels, 2);
         double inSq = 0.0, outSq = 0.0;
         if (once && (phase ^= 1)) {{                                 // interpolated frame: not solved; the runtime's decimator takes the other one
