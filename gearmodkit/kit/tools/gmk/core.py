@@ -156,7 +156,7 @@ with open(os.path.join(KIT, 'VERSION'), encoding='utf-8') as _vf:
 OPAMP4 = {'TL074'}
 OPAMP2 = {'OPA2134', 'OPA2604', 'OPA2227', 'OPA1612', 'NE5532', 'TL072', 'TL082', 'LM4562', 'LME49720', 'MC33078',
           'NJM4580', 'RC4558', 'OP275', 'AD712', 'LM358', 'OPA2228', 'NE5532A'}
-OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S'}
+OPAMP1 = {'OPA134', 'OPA604', 'NE5534', 'NE5534A', 'TL071', 'TL081', 'OP27', 'OPA627', 'AD797', 'LM4562S', 'LT1206'}
 ART = 'csv|wav|aif|aiff|flac|txt|log|json|xml|png|md|h|hpp|cpp|net|cir|sp|raw|vst3|zip'
 NO_PART = ('TESTPOINT', 'EDGE', 'HEADER', 'SOCKET')
 _LINEAR = {'RHEOSTAT', 'TRIMMER', 'POT', 'SWITCH', 'BUSSED_RN', 'HEAD_COIL', 'REG_ADJ', 'DG411', 'DG412', 'DG413', *NO_PART}
