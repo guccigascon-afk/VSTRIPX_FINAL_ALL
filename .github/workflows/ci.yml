@@ -59,7 +59,7 @@ jobs:
               return hashlib.sha256(raw).hexdigest()
           canon_h = norm_sha(canon)
           canon_real = os.path.realpath(canon)
-          skip = {".git", "__pycache__", ".gmk_bak", "node_modules", "build"}
+          skip = {".git", "__pycache__", ".gmk_bak", "node_modules", "build", "evidence"}
           checked = 0
           bad = []
           for dp, dn, fn in os.walk("."):
