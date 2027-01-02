@@ -1,6 +1,6 @@
 {
   "CHECK_RESULTS.json": "8cfce58cc30b6dd926e22e9ac7e5d80df56546d88f39539501df24d110f21f57",
-  "CMakeLists.txt": "dd6c162a4f2ab4be1f1d8cb2c2ef6c1adff01146422be830fd07b4b231131ef6",
+  "CMakeLists.txt": "04ffa2b345f897556c1b8b7772fa9db318a89bad2aeb9ab32e17412045982ca5",
   "COMP_BASE.bat": "efc25d2d607bc1e28e3201b34006d1267ea70c72950f0b6b66f1f051dbccb84f",
   "HANDOFF_COMP.md": "fe82d2299f3ea94276ed4fa130177e1ca7ec3420ecb9ed4cb9a0a8a301fca0b9",
   "README.md": "611552a735d9a90db3132611e8ef9202683942e68ff350ee470bd129e90e4352",
@@ -13,8 +13,8 @@
   "source/CompRuntime.h": "2306d634079c263cbd23491e8e4d652cd49fe7394796881525091f81db349914",
   "source/DspCore.h": "4c7de9168ad559f8281dcf19e2d7428f78f038939443b72c71448c4e70240e5b",
   "source/Params.h": "aeb64da65efa62b298adfcfe8312a26e9462b948f5fa3047f379dfed784aee35",
-  "source/PluginProcessor.cpp": "afb592dd7a7bedf00be1d677dc18935ec375e0d1ce38430f99fe81a1173b06e8",
-  "source/PluginProcessor.h": "f00c1b6c8bbebe4e749ff85ec2ab26f036377a026f310902649e59cb84e2b8ea",
+  "source/PluginProcessor.cpp": "e4344cd1e922543995a6724363bdb3aa2e0319792ab40b77a7f1683248e059a6",
+  "source/PluginProcessor.h": "b800207bb15a2f791f9bf09e179fce5fff86fcfb22174d9de2d12e567b04fe8c",
   "source/Transport.h": "9f6e98f5700433114a3e9345e7b996d4c1d470c1c775135ecc348d1ca14a4e90",
   "start_here.md": "feecdbbd8c416205cf7351bb34bc8818bc03f1b639bd6c56d852b38c547fb1f6",
   "tests/callback_rt.cpp": "e6ea4bb9a1f31b46645934584d6ebf8a1cc94991a302cf3a4ae75925e157126a",

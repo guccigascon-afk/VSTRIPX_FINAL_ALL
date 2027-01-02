@@ -23,10 +23,19 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
  target_link_options(core_check PRIVATE -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free)
 endif()
 if(VDL_BUILD_PLUGIN)
- if(NOT EXISTS "${VDL_JUCE_DIR}/modules/juce_core")
-  message(FATAL_ERROR "Set VDL_JUCE_DIR to a local JUCE source root")
+ if(VDL_JUCE_DIR)
+  if(NOT EXISTS "${VDL_JUCE_DIR}/modules/juce_core")
+   message(FATAL_ERROR "Set VDL_JUCE_DIR to a local JUCE source root")
+  endif()
+  add_subdirectory("${VDL_JUCE_DIR}" JUCE)
+ else()
+  include(FetchContent)
+  FetchContent_Declare(JUCE
+   GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+   GIT_TAG 8.0.12
+   GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(JUCE)
  endif()
- add_subdirectory("${VDL_JUCE_DIR}" JUCE)
  juce_add_plugin(VDLComp COMPANY_NAME "V Doan Audio" BUNDLE_ID "${VDL_BUNDLE_ID}"
   PLUGIN_MANUFACTURER_CODE Vdan PLUGIN_CODE ${VDL_PLUGIN_CODE} PRODUCT_NAME "${VDL_PRODUCT_NAME}"
   FORMATS VST3 IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
