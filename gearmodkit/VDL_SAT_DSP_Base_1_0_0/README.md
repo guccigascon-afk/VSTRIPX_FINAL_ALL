@@ -8,7 +8,7 @@ Windows: Python 3 + Visual Studio C++ workload. No pip packages or portable Pyth
 1. `SAT_BASE.bat new MySat Sat1` creates `projects/MySat` (choose a unique product code).
 2. Give the agent that folder, existing REPORT. It reads `AGENTS.md`, designs and writes the sound in `source/RawBlocks.h` and model-specific headers.
 3. `SAT_BASE.bat check projects/MySat` checks runtime safety and bypass PDC.
-4. `SAT_BASE.bat build projects/MySat --juce C:\JUCE` builds VST3 and runs CTest. Build requires CMake and a local JUCE checkout; upstream CMake fallback remains pinned at 9.0.4. No automatic JUCE download through this command.
+4. `SAT_BASE.bat build projects/MySat --juce C:\JUCE` builds VST3 and runs CTest. Build requires CMake and a local JUCE checkout; upstream CMake fallback remains pinned at 8.0.12. No automatic JUCE download through this command.
 
 Double-click without arguments shows command help and leaves the error window open. GUI intentionally absent; use the DAW parameter panel. `Project.jucer` includes source files and the upstream VS2026 exporter; set your global JUCE module path before saving it in Projucer. CMake is the automated build path.
 

@@ -12,8 +12,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout VdlProcessor::layout(){
     p.add(std::make_unique<juce::AudioParameterChoice>("mode","Mode",names,0));
     p.add(std::make_unique<juce::AudioParameterBool>("bypass","Bypass",false));return p;
 }
-void VdlProcessor::prepareToPlay(double sr,int){engine.prepare(sr);setLatencySamples(vdl::kLatencySamples);}
-void VdlProcessor::reset(){engine.reset();}
+static constexpr int kStateVersion = 1;
+void VdlProcessor::prepareToPlay(double sr,int){engine.prepare(sr);wasPlaying_=false;hasExpectedSamplePos_=false;expectedSamplePos_=0;setLatencySamples(vdl::kLatencySamples);}
+void VdlProcessor::reset(){engine.reset();wasPlaying_=false;hasExpectedSamplePos_=false;expectedSamplePos_=0;}
+void VdlProcessor::resetEngineForTransport() noexcept{engine.reset();}
 bool VdlProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
     const auto c=l.getMainInputChannelSet();return(c==juce::AudioChannelSet::mono()||c==juce::AudioChannelSet::stereo())&&c==l.getMainOutputChannelSet();
 }
@@ -21,6 +23,22 @@ bool VdlProcessor::isBusesLayoutSupported(const BusesLayout& l) const{
 void VdlProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
     juce::ScopedNoDenormals denormals;
     (void)midi;
+    if(auto* ph=getPlayHead()){
+        if(const auto pos=ph->getPosition()){
+            const bool isPlaying=pos->getIsPlaying();
+            const auto timeSamples=pos->getTimeInSamples();
+            bool needReset=(isPlaying!=wasPlaying_);
+            if(isPlaying&&timeSamples){
+                if(hasExpectedSamplePos_&&*timeSamples!=expectedSamplePos_)needReset=true;
+                expectedSamplePos_=*timeSamples+buffer.getNumSamples();
+                hasExpectedSamplePos_=true;
+            }else{
+                hasExpectedSamplePos_=false;
+            }
+            if(needReset)resetEngineForTransport();
+            wasPlaying_=isPlaying;
+        }
+    }
     for(int c=getTotalNumInputChannels();c<getTotalNumOutputChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
     vdl::Targets t;t.driveDb=drive->load(std::memory_order_relaxed);t.outputDb=output->load(std::memory_order_relaxed);
     const float modeValue=mode->load(std::memory_order_relaxed);
@@ -29,6 +47,7 @@ void VdlProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffe
     engine.process(buffer.getArrayOfWritePointers(),juce::jmin(2,getTotalNumInputChannels()),buffer.getNumSamples(),t);
 }
 // RT_END
-void VdlProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);}
-void VdlProcessor::setStateInformation(const void* data,int n){if(!data||n<=0)return;auto xml=getXmlFromBinary(data,n);if(xml&&xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
+void VdlProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();if(xml){xml->setAttribute("stateVersion",kStateVersion);copyXmlToBinary(*xml,dest);}}
+void VdlProcessor::setStateInformation(const void* data,int n){if(!data||n<=0)return;auto xml=getXmlFromBinary(data,n);if(!xml||!xml->hasTagName(state.state.getType()))return;const int ver=xml->getIntAttribute("stateVersion",0);if(ver<0||ver>kStateVersion)return;state.replaceState(juce::ValueTree::fromXml(*xml));}
+juce::AudioProcessorEditor* VdlProcessor::createEditor(){return new juce::GenericAudioProcessorEditor(*this);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new VdlProcessor();}

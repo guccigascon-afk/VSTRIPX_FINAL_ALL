@@ -7,15 +7,15 @@ public:
     VdlProcessor();
     void prepareToPlay(double,int) override;
     void reset() override;
-    void releaseResources() override {}
+    void releaseResources() override {engine.reset();wasPlaying_=false;hasExpectedSamplePos_=false;expectedSamplePos_=0;}
     void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;
     const juce::String getName() const override;
     bool acceptsMidi() const override{return false;}
     bool producesMidi() const override{return false;}
     double getTailLengthSeconds() const override{return 0;}
-    bool hasEditor() const override{return false;}
-    juce::AudioProcessorEditor* createEditor() override{return nullptr;}
+    bool hasEditor() const override{return true;}
+    juce::AudioProcessorEditor* createEditor() override;
     int getNumPrograms() override{return 1;}
     int getCurrentProgram() override{return 0;}
     void setCurrentProgram(int) override{}
@@ -27,6 +27,10 @@ public:
     juce::AudioProcessorValueTreeState state;
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
+    void resetEngineForTransport() noexcept;
     vdl::Engine engine;
     std::atomic<float>* drive=nullptr,*output=nullptr,*mode=nullptr,*bypass=nullptr;
+    bool wasPlaying_=false;
+    bool hasExpectedSamplePos_=false;
+    int64_t expectedSamplePos_=0;
 };
