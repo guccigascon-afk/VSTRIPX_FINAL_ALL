@@ -273,6 +273,58 @@ static int test_bug_b2_tbl_clip_samples() {
     return 0;
 }
 
+
+static int test_bug_a_blk_solve() {
+#if !GMK_PORT_BLOCKS_ON
+    std::fprintf(stderr, "FAIL bug_a_blk_solve: GMK_PORT_BLOCKS_ON must be 1\n");
+    return 1;
+#else
+    gmkdk::Model m = makeMiniModel(0.0);
+    m.v[0] = 0.125;
+    m.vprev[0] = 0.125;
+    m.s[0] = 42.0;
+    m.pin[0] = 0.5;
+    m.blkOn = true;
+    m.blkLive = true;
+    m.blkState = false;
+    m.blkPerm = {0};
+    m.blkAt = {0, 1};
+    m.blkK = {100.0};
+    m.blkRem = {0.0};
+
+    gmkdk::Model sub = makeMiniModel(0.0);
+    sub.dev[0].p[0] = std::numeric_limits<double>::quiet_NaN();
+    sub.v[0] = 0.777;
+    sub.vprev[0] = 0.777;
+    m.blkSub = {sub};
+
+    const long s0 = m.samples;
+    if (m.blkSolve()) {
+        std::fprintf(stderr, "FAIL bug_a_blk_solve: blkSolve() returned true on failed sub-block solvePorts()\n");
+        return 1;
+    }
+    if (m.v[0] != 0.125 || m.samples != s0) {
+        std::fprintf(stderr, "FAIL bug_a_blk_solve: mutated state on failure (v=%.6f samples=%ld)\n", m.v[0], m.samples);
+        return 1;
+    }
+
+    m.dev[0].p[0] = std::numeric_limits<double>::quiet_NaN();
+    const long f0 = m.fails;
+    const double y = m.processFullNewton(1.0);
+    if (y != 0.0) {
+        std::fprintf(stderr, "FAIL bug_a_blk_solve: processFullNewton returned %.6f instead of 0.0\n", y);
+        return 1;
+    }
+    if (m.s[0] != 42.0 || m.fails != f0 + 1 || m.refusedRun != 1) {
+        std::fprintf(stderr, "FAIL bug_a_blk_solve: bad post-refusal state s=%.6f fails=%ld refusedRun=%d\n",
+                     m.s[0], m.fails, m.refusedRun);
+        return 1;
+    }
+    std::printf("PASS bug_a_blk_solve\n");
+    return 0;
+#endif
+}
+
 int main() {
     int rc = 0;
     rc |= test_bug_a_mono();
@@ -280,6 +332,7 @@ int main() {
     rc |= test_bug_b1_kmaxin_mono();
     rc |= test_bug_b1_kmaxin_stereo();
     rc |= test_bug_b2_tbl_clip_samples();
+    rc |= test_bug_a_blk_solve();
     return rc;
 }
 """
@@ -298,12 +351,11 @@ class TestA71DkRuntimeSafety(unittest.TestCase):
             cmd = [
                 str(cc),
                 "-std=c++17",
-                "-O2",
+                "-O1",
                 "-Wall",
                 "-Wextra",
                 "-Werror",
                 "-fsanitize=address,undefined",
-                "-DGMK_DK_NV_ONLY=1",
                 "-DGMK_DEV_MASK=1u",
                 f"-I{RUNTIME_HDR.parent}",
                 str(src),
