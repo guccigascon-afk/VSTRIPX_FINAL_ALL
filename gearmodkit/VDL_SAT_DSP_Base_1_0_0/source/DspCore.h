@@ -6,15 +6,18 @@
 namespace vdl {
 struct Targets { float driveDb=0, outputDb=0; int mode=0; bool bypass=false, measurement=false; };
 inline float referenceGain(int m,float drive) noexcept {
-    const float p=(std::clamp(drive,kDriveMin,kDriveMax)-kDriveMin)*4;
-    const int i=std::min((int)p,239);const float f=p-i;
-    return dbToGain(kReferenceGainDb[m][i]+f*(kReferenceGainDb[m][i+1]-kReferenceGainDb[m][i]));
+    const int mi=std::clamp(m,0,kModes-1);
+    const float d=std::isfinite(drive)?std::clamp(drive,kDriveMin,kDriveMax):0.0f;
+    const float p=(d-kDriveMin)*4.0f;
+    const int i=std::clamp((int)p,0,239);const float f=p-i;
+    return dbToGain(kReferenceGainDb[mi][i]+f*(kReferenceGainDb[mi][i+1]-kReferenceGainDb[mi][i]));
 }
 struct Voice {
     Up2<2*kAM+2,kAM> upA{kAE};Up2<2*kBM+2,kBM> upB{kBE};
     Down2<2*kBM+2,kBM> dnB{kBE};Down2<2*kAM+2,kAM> dnA{kAE};
     RawBlock raw[kModes];float dry[128]{},hpX=0,hpY=0,hpR=0;int dp=0;
     void prepare(double sr) noexcept {
+        if(!std::isfinite(sr)||sr<=0.0)sr=48000.0;
         upA.reset();upB.reset();dnA.reset();dnB.reset();
         for(int m=0;m<kModes;++m)raw[m].prepare(4*sr,m);
         hpR=kHpfHz>0?std::exp(-2*3.141592653589793*kHpfHz/sr):0;
@@ -33,6 +36,7 @@ struct Voice {
 struct Engine {
     Voice voices[2];Smooth1 drive,out;Fade modes[kModes],bypass;bool first=true;double lastSr_=0.0;
     void prepare(double sr) noexcept {
+        if(!std::isfinite(sr)||sr<=0.0)sr=48000.0;
         lastSr_=sr;
         for(auto& v:voices)v.prepare(sr);
         drive.setTime(kDriveSmoothMs,sr);out.setTime(kDriveSmoothMs,sr);
@@ -62,7 +66,8 @@ struct Engine {
             for(int m=0;m<kModes;++m){w[m]=modes[m].next(m==mode?1.0f:0.0f);total+=w[m];gain[m]=driveSettled?blockGain[m]:(t.measurement?1:referenceGain(m,dd));}
             for(auto& v:w)v/=std::max(total,1e-20f);
             for(int c=0;c<channels;++c){float x=ch[c][i];if(!std::isfinite(x)||std::abs(x)>kInputLimit)x=0;
-                const float wet=voices[c].process(x,g,w,gain)*og,dry=voices[c].delayDry(x);ch[c][i]=wet+bp*(dry-wet);}
+                const float rawWet=voices[c].process(x,g,w,gain)*og,wet=std::isfinite(rawWet)?rawWet:0.0f,dry=voices[c].delayDry(x);
+                ch[c][i]=(bp>=1.0f)?dry:((bp<=0.0f)?wet:(wet+bp*(dry-wet)));}
         }
     }
 };

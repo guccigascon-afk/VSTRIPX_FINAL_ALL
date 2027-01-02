@@ -36,18 +36,52 @@ jobs:
           python3 - << 'PY'
           import glob, pathlib, re, subprocess, sys
 
+          ALLOWED_MODES = {'100644', '100755'}
+
+          def check_path(raw: str, p: str) -> None:
+              if raw == '/dev/null':
+                  return
+              if not raw or raw.startswith('"') or raw.startswith('/') or '\t' in raw:
+                  sys.exit(f'Blocked unsafe/quoted path in {p}: {raw!r}')
+              parts = pathlib.PurePosixPath(raw).parts
+              if not raw.startswith('gearmodkit/kit/') or '..' in parts or '.' in raw.split('/'):
+                  sys.exit(f'Blocked path outside gearmodkit/kit/ in {p}: {raw}')
+
           patches = sorted(glob.glob('ops/kit_patches/*.patch'))
           for p in patches:
               text = pathlib.Path(p).read_text(encoding='utf-8')
+              if not text.strip():
+                  sys.exit(f'Empty patch: {p}')
+              if re.search(r'^(?:GIT binary patch|Binary files )', text, re.M):
+                  sys.exit(f'Blocked binary patch: {p}')
+              if re.search(r'^(?:rename from |rename to |copy from |copy to )', text, re.M):
+                  sys.exit(f'Blocked rename/copy patch: {p}')
+              for m in re.finditer(r'^(?:new file mode|deleted file mode|old mode|new mode|mode)\s+(\d+)\s*$', text, re.M):
+                  if m.group(1) not in ALLOWED_MODES:
+                      sys.exit(f'Blocked non-regular file mode {m.group(1)} in {p}')
+              diff_headers = re.findall(r'^diff --git a/(.+?) b/(.+)$', text, re.M)
+              if not diff_headers:
+                  sys.exit(f'Missing diff --git header in {p}')
+              for a_path, b_path in diff_headers:
+                  check_path(a_path, p)
+                  check_path(b_path, p)
               targets = re.findall(r'^(?:\+\+\+ b/|--- a/)(.+)$', text, re.M)
               if not targets:
-                  sys.exit(f'Empty or invalid patch: {p}')
+                  sys.exit(f'Empty or invalid patch targets: {p}')
               for t in targets:
-                  if t == '/dev/null':
-                      continue
-                  if not t.startswith('gearmodkit/kit/') or '..' in pathlib.PurePosixPath(t).parts:
-                      sys.exit(f'Blocked path outside gearmodkit/kit/: {t}')
+                  check_path(t, p)
               subprocess.check_call(['git', 'apply', '--check', p])
+              numstat = subprocess.check_output(['git', 'apply', '--numstat', '--summary', p], text=True)
+              for line in numstat.splitlines():
+                  if not line.strip():
+                      continue
+                  if '\t' in line:
+                      ins, dels, fpath = line.split('\t', 2)
+                      if ins == '-' or dels == '-' or '=>' in fpath:
+                          sys.exit(f'Blocked binary/rename numstat in {p}: {line}')
+                      check_path(fpath, p)
+                  elif re.search(r'\b(120000|160000)\b|\b(rename|copy)\b', line):
+                      sys.exit(f'Blocked unsafe summary entry in {p}: {line}')
               subprocess.check_call(['git', 'apply', p])
               subprocess.check_call(['git', 'rm', p])
           PY
